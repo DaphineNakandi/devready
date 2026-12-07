@@ -10,6 +10,7 @@ from core.vector_store import build_code_index, search_code
 from core.dependency_analyzer import analyze_dependencies
 from core.entry_point_analyzer import analyze_entry_points
 from core.language_detector import detect_languages
+from core.javascript_analyzer import analyze_javascript_project
 
 
 st.set_page_config(
@@ -19,13 +20,16 @@ st.set_page_config(
 )
 
 
+# --------------------------------------------------
+# DEPENDENCY GRAPH
+# --------------------------------------------------
+
 def build_dependency_graph(dependencies, python_files):
     """Build a graph containing every Python file and its dependencies."""
 
     def normalize_path(path):
         return str(path).replace("\\", "/").lstrip("./")
 
-    # Include every Python file, even if it has no connections.
     files = {
         normalize_path(file_path)
         for file_path in python_files
@@ -34,7 +38,6 @@ def build_dependency_graph(dependencies, python_files):
     def resolve_dependency_path(dependency_path):
         dependency_path = normalize_path(dependency_path)
 
-        # Match dependency paths against the repository file paths.
         matches = [
             file_path
             for file_path in files
@@ -49,7 +52,6 @@ def build_dependency_graph(dependencies, python_files):
 
         return dependency_path
 
-    # Resolve the source and target of every dependency.
     edges = []
 
     for dependency in dependencies:
@@ -58,7 +60,6 @@ def build_dependency_graph(dependencies, python_files):
 
         edges.append((source, target))
 
-    # Identify files that participate in relationships.
     connected_files = set()
 
     for source, target in edges:
@@ -73,14 +74,12 @@ def build_dependency_graph(dependencies, python_files):
         'bgcolor="transparent";',
     ]
 
-    # Count filenames so duplicate names can be displayed clearly.
     filename_counts = {}
 
     for file_path in files:
         filename = file_path.split("/")[-1]
         filename_counts[filename] = filename_counts.get(filename, 0) + 1
 
-    # Add every Python file as a graph node.
     for file_path in sorted(files):
 
         filename = file_path.split("/")[-1]
@@ -90,7 +89,6 @@ def build_dependency_graph(dependencies, python_files):
         else:
             label = filename
 
-        # Standalone files get a different background colour.
         if file_path in connected_files:
             fill_color = "#E8EEF4"
         else:
@@ -101,7 +99,6 @@ def build_dependency_graph(dependencies, python_files):
             f"[label={json.dumps(label)}, fillcolor={json.dumps(fill_color)}];"
         )
 
-    # Draw the dependency arrows.
     for source, target in edges:
         graph.append(
             f"{json.dumps(source)} -> {json.dumps(target)};"
@@ -123,7 +120,7 @@ st.caption(
 )
 
 st.markdown(
-    "Upload your Python project and start exploring how it works."
+    "Upload your project and start exploring how it works."
 )
 
 
@@ -152,32 +149,48 @@ if uploaded_file is not None:
                     uploaded_file
                 )
 
-                dependencies = analyze_dependencies(project_path)
-
-                st.session_state.dependencies = dependencies
-
                 st.session_state.project_temp = temp_directory
                 st.session_state.project_path = str(project_path)
-                analysis = analyze_repository(project_path)
 
+                # Clear results belonging to the previous project.
+                for key in [
+                    "analysis",
+                    "dependencies",
+                    "languages",
+                    "javascript_results",
+                    "code_results",
+                    "code_chunks",
+                    "index_count",
+                    "entry_points",
+                    "search_results",
+                    "last_search_question",
+                ]:
+                    st.session_state.pop(key, None)
+
+                # Analyze repository dependencies.
+                dependencies = analyze_dependencies(project_path)
+                st.session_state.dependencies = dependencies
+
+                # Analyze repository structure.
+                analysis = analyze_repository(project_path)
                 st.session_state.analysis = analysis
 
                 # Detect programming and markup languages.
                 languages = detect_languages(project_path)
                 st.session_state.languages = languages
 
-                # Clear results belonging to an older project.
-                st.session_state.pop("code_results", None)
-                st.session_state.pop("code_chunks", None)
-                st.session_state.pop("index_count", None)
-                
+                # Analyze JavaScript and JSX files.
+                javascript_results = analyze_javascript_project(
+                    project_path
+                )
+                st.session_state.javascript_results = javascript_results
 
             st.success("Project successfully analyzed!")
 
         except Exception as error:
             st.error(f"Could not analyze project: {error}")
 
-   
+
 # --------------------------------------------------
 # PROJECT RESULTS
 # --------------------------------------------------
@@ -185,6 +198,10 @@ if uploaded_file is not None:
 if "analysis" in st.session_state:
 
     analysis = st.session_state.analysis
+
+    # --------------------------------------------------
+    # PROJECT OVERVIEW
+    # --------------------------------------------------
 
     st.divider()
     st.subheader("Your project overview")
@@ -202,7 +219,7 @@ if "analysis" in st.session_state:
         language="text",
     )
 
-        # --------------------------------------------------
+    # --------------------------------------------------
     # REPOSITORY DEPENDENCIES
     # --------------------------------------------------
 
@@ -248,6 +265,10 @@ if "analysis" in st.session_state:
             "No internal Python dependencies detected."
         )
 
+    # --------------------------------------------------
+    # DETECTED DEPENDENCIES
+    # --------------------------------------------------
+
     st.subheader("Detected dependencies")
 
     if analysis["dependencies"]:
@@ -260,102 +281,193 @@ if "analysis" in st.session_state:
             "No dependencies were detected in the supported configuration files."
         )
 
+    # --------------------------------------------------
+    # PYTHON SOURCE FILES
+    # --------------------------------------------------
+
     st.subheader("Python source files")
 
     for filename in analysis["python_files"]:
         st.write(f"- {filename}")
 
     # --------------------------------------------------
-# DETECTED LANGUAGES
-# --------------------------------------------------
+    # DETECTED LANGUAGES
+    # --------------------------------------------------
 
-st.divider()
-st.subheader("Languages Detected")
+    st.divider()
+    st.subheader("Languages Detected")
 
-languages = st.session_state.get("languages", [])
+    languages = st.session_state.get("languages", [])
 
-if languages:
+    if languages:
 
-    for item in languages:
+        for item in languages:
 
-        with st.expander(
-            f"{item['language']} — {item['file_count']} files"
-        ):
+            with st.expander(
+                f"{item['language']} — {item['file_count']} files"
+            ):
 
-            if item["analyzer_available"]:
-                st.success("Code analyzer available")
-            else:
-                st.info(
-                    "Language detected. Code analyzer not yet available."
-                )
+                if item["analyzer_available"]:
+                    st.success("Code analyzer available")
+                else:
+                    st.info(
+                        "Language detected. Code analyzer not yet available."
+                    )
 
-            st.write("**Files found:**")
+                st.write("**Files found:**")
 
-            for file in item["files"]:
-                st.write(f"- `{file}`")
+                for file in item["files"]:
+                    st.code(file, language="text")
 
-else:
-    st.info("No supported source files were detected.")
+    else:
+        st.info("No supported source files were detected.")
 
+    # --------------------------------------------------
+    # JAVASCRIPT AND JSX CODE ANALYSIS
+    # --------------------------------------------------
 
-    
-# --------------------------------------------------
-# GUIDED CODEBASE EXPLORATION
-# --------------------------------------------------
+    st.divider()
+    st.subheader("JavaScript and JSX Code Analysis")
 
-st.divider()
-st.subheader("Guided Codebase Exploration")
+    javascript_results = st.session_state.get(
+        "javascript_results", []
+    )
 
-st.markdown(
-    "Discover where execution may begin in your project "
-    "and identify important starting points."
-)
-
-if st.button("Find entry points"):
-
-    with st.spinner("Inspecting possible entry points..."):
-
-        entry_points = analyze_entry_points(
-            st.session_state.project_path
-        )
-
-        st.session_state.entry_points = entry_points
-
-if "entry_points" in st.session_state:
-
-    entry_points = st.session_state.entry_points
-
-    if entry_points:
+    if javascript_results:
 
         st.write(
-            f"Found {len(entry_points)} possible entry points."
+            f"Analyzed {len(javascript_results)} JavaScript/JSX files."
         )
 
-        for entry in entry_points:
+        for file_info in javascript_results:
 
-            with st.expander(entry["file"]):
-
-                st.write(f"**Type:** {entry['type']}")
+            with st.expander(file_info["file_path"]):
 
                 st.write(
-                    f"**Confidence:** {entry['confidence']}"
+                    "**Syntax errors:**",
+                    "Detected" if file_info["has_syntax_errors"]
+                    else "None detected"
                 )
 
-                st.write("**Why it was identified:**")
+                st.write("**Classes**")
 
-                for reason in entry["reasons"]:
-                    st.write(f"- {reason}")
+                if file_info["classes"]:
+
+                    for class_info in file_info["classes"]:
+                        st.write(
+                            f"- `{class_info['name']}` "
+                            f"(Lines {class_info['start_line']}-"
+                            f"{class_info['end_line']})"
+                        )
+
+                else:
+                    st.write("No classes detected.")
+
+                st.write("**Functions**")
+
+                if file_info["functions"]:
+
+                    for function in file_info["functions"]:
+                        st.write(
+                            f"- `{function['name']}` "
+                            f"(Lines {function['start_line']}-"
+                            f"{function['end_line']})"
+                        )
+
+                else:
+                    st.write("No standalone functions detected.")
+
+                st.write("**Methods**")
+
+                if file_info["methods"]:
+
+                    for method in file_info["methods"]:
+                        st.write(
+                            f"- `{method['name']}` "
+                            f"(Lines {method['start_line']}-"
+                            f"{method['end_line']})"
+                        )
+
+                else:
+                    st.write("No methods detected.")
+
+                st.write("**Imports**")
+
+                st.code(
+                    "\n".join(file_info["imports"])
+                    if file_info["imports"]
+                    else "No imports detected.",
+                    language="javascript",
+                )
+
+                st.write("**Function calls**")
+
+                st.write(
+                    file_info["function_calls"]
+                    or "No function calls detected."
+                )
 
     else:
 
         st.info(
-            "No likely entry points were detected."
+            "No JavaScript or JSX files were found in this project."
         )
 
+    # --------------------------------------------------
+    # GUIDED CODEBASE EXPLORATION
+    # --------------------------------------------------
 
+    st.divider()
+    st.subheader("Guided Codebase Exploration")
+
+    st.markdown(
+        "Discover where execution may begin in your project "
+        "and identify important starting points."
+    )
+
+    if st.button("Find entry points"):
+
+        with st.spinner("Inspecting possible entry points..."):
+
+            entry_points = analyze_entry_points(
+                st.session_state.project_path
+            )
+
+            st.session_state.entry_points = entry_points
+
+    if "entry_points" in st.session_state:
+
+        entry_points = st.session_state.entry_points
+
+        if entry_points:
+
+            st.write(
+                f"Found {len(entry_points)} possible entry points."
+            )
+
+            for entry in entry_points:
+
+                with st.expander(entry["file"]):
+
+                    st.write(f"**Type:** {entry['type']}")
+
+                    st.write(
+                        f"**Confidence:** {entry['confidence']}"
+                    )
+
+                    st.write("**Why it was identified:**")
+
+                    for reason in entry["reasons"]:
+                        st.write(f"- {reason}")
+
+        else:
+
+            st.info(
+                "No likely entry points were detected."
+            )
 
     # --------------------------------------------------
-    # CODE INTELLIGENCE
+    # PYTHON CODE INTELLIGENCE
     # --------------------------------------------------
 
     st.divider()
@@ -383,6 +495,7 @@ if "entry_points" in st.session_state:
             with st.expander(file_info["file"]):
 
                 st.write("**Imports**")
+
                 st.write(
                     file_info["imports"] or "No imports detected."
                 )
@@ -424,7 +537,6 @@ if "entry_points" in st.session_state:
                 else:
                     st.write("No standalone functions detected.")
 
-
     # --------------------------------------------------
     # SOURCE CODE EXTRACTION
     # --------------------------------------------------
@@ -450,6 +562,7 @@ if "entry_points" in st.session_state:
 
             # A new extraction requires a new index.
             st.session_state.pop("index_count", None)
+            st.session_state.pop("search_results", None)
 
         st.success("Source code extraction completed!")
 
@@ -486,7 +599,6 @@ if "entry_points" in st.session_state:
                         language="python",
                     )
 
-
     # --------------------------------------------------
     # VECTOR DATABASE AND CODE SEARCH
     # --------------------------------------------------
@@ -513,6 +625,8 @@ if "entry_points" in st.session_state:
                     )
 
                     st.session_state.index_count = indexed_count
+
+                    st.session_state.pop("search_results", None)
 
                 st.success(
                     f"Successfully indexed {indexed_count} code sections!"
@@ -552,7 +666,6 @@ if "entry_points" in st.session_state:
                         )
 
                     st.session_state.search_results = matches
-
                     st.session_state.last_search_question = question
 
                 except Exception as error:

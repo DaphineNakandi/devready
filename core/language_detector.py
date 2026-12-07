@@ -50,6 +50,7 @@ LANGUAGE_EXTENSIONS = {
 
 SUPPORTED_ANALYZERS = {
     "Python",
+    "JavaScript",
 }
 
 
