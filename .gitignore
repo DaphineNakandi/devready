@@ -1,0 +1,22 @@
+# Virtual environments
+venv/
+venv312/
+.venv/
+
+# Python generated files
+__pycache__/
+*.py[cod]
+
+# Secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Local databases
+devready_chroma/
+chroma_db/
+
+# Operating system
+.DS_Store
+Thumbs.db
