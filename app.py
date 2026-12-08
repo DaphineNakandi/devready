@@ -545,7 +545,7 @@ if "analysis" in st.session_state:
     st.subheader("Source code extraction")
 
     st.markdown(
-        "Extract meaningful sections of your Python code. "
+        "Extract meaningful sections of your supported code. "
         "DevReady will use these sections to retrieve relevant "
         "implementation details."
     )
@@ -596,7 +596,7 @@ if "analysis" in st.session_state:
 
                     st.code(
                         chunk["source_code"],
-                        language="python",
+                        language=chunk.get("language", "text"),
                     )
 
     # --------------------------------------------------
@@ -704,7 +704,7 @@ if "analysis" in st.session_state:
 
                         st.code(
                             match["source_code"],
-                            language="python",
+                            language=metadata.get("language", "text"),
                         )
 
             else:

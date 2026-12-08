@@ -2,6 +2,8 @@
 import ast
 from pathlib import Path
 
+from core.javascript_analyzer import analyze_javascript_file
+
 
 def get_node_start_line(node):
     """Include decorators when finding the starting line."""
@@ -40,6 +42,7 @@ def extract_module_chunks(tree, source_lines, file_path):
             "file_path": str(file_path),
             "symbol_name": "module",
             "symbol_type": "module",
+            "language": "python",
             "class_name": None,
             "start_line": start_line,
             "end_line": end_line,
@@ -50,7 +53,7 @@ def extract_module_chunks(tree, source_lines, file_path):
 
 
 def extract_python_file(file_path, project_path):
-    """Extract functions, classes and module-level code."""
+    """Extract functions, classes and module-level code from Python."""
     file_path = Path(file_path)
     project_path = Path(project_path)
 
@@ -85,6 +88,7 @@ def extract_python_file(file_path, project_path):
                 "file_path": relative_path,
                 "symbol_name": node.name,
                 "symbol_type": "function",
+                "language": "python",
                 "class_name": None,
                 "start_line": start,
                 "end_line": end,
@@ -111,6 +115,7 @@ def extract_python_file(file_path, project_path):
                 "file_path": relative_path,
                 "symbol_name": node.name,
                 "symbol_type": "class",
+                "language": "python",
                 "class_name": node.name,
                 "methods": methods,
                 "start_line": start,
@@ -128,8 +133,88 @@ def extract_python_file(file_path, project_path):
     return chunks
 
 
+def extract_javascript_file(file_path, project_path):
+    """Extract functions, classes and module context from JS/JSX."""
+    file_path = Path(file_path)
+    project_path = Path(project_path)
+
+    try:
+        file_path = file_path.resolve()
+        project_path = project_path.resolve()
+
+        # Ensure the file belongs to the uploaded project.
+        file_path.relative_to(project_path)
+
+        analysis = analyze_javascript_file(file_path)
+
+        source = file_path.read_text(
+            encoding="utf-8",
+            errors="replace"
+        )
+
+    except (OSError, ValueError, UnicodeError):
+        return []
+
+    relative_path = str(file_path.relative_to(project_path))
+    language = "javascript"
+    chunks = []
+
+    # Extract functions and function components.
+    for function in analysis["functions"]:
+        chunks.append({
+            "file_path": relative_path,
+            "symbol_name": function["name"],
+            "symbol_type": "function",
+            "language": language,
+            "class_name": None,
+            "start_line": function["start_line"],
+            "end_line": function["end_line"],
+            "source_code": function["source_code"],
+        })
+
+    # Extract complete classes, including their methods.
+    for class_info in analysis["classes"]:
+        class_methods = [
+            method["name"]
+            for method in analysis["methods"]
+            if (
+                class_info["start_line"] <= method["start_line"]
+                <= class_info["end_line"]
+            )
+        ]
+
+        chunks.append({
+            "file_path": relative_path,
+            "symbol_name": class_info["name"],
+            "symbol_type": "class",
+            "language": language,
+            "class_name": class_info["name"],
+            "methods": class_methods,
+            "start_line": class_info["start_line"],
+            "end_line": class_info["end_line"],
+            "source_code": class_info["source_code"],
+        })
+
+    # Preserve the complete file as module-level context.
+    if source.strip():
+        source_lines = source.splitlines()
+
+        chunks.append({
+            "file_path": relative_path,
+            "symbol_name": "module",
+            "symbol_type": "module",
+            "language": language,
+            "class_name": None,
+            "start_line": 1,
+            "end_line": len(source_lines),
+            "source_code": source,
+        })
+
+    return chunks
+
+
 def extract_project_code(project_path):
-    """Extract code from all Python files in a project."""
+    """Extract code from supported Python, JavaScript and JSX files."""
     project_path = Path(project_path)
     all_chunks = []
 
@@ -137,20 +222,49 @@ def extract_project_code(project_path):
         ".git",
         ".venv",
         "venv",
+        "venv312",
         "__pycache__",
         "node_modules",
         "chroma_db",
+        "devready_chroma",
+        "dist",
+        "build",
     }
 
-    for file_path in project_path.rglob("*.py"):
+    supported_extensions = {
+        ".py",
+        ".js",
+        ".jsx",
+    }
+
+    for file_path in project_path.rglob("*"):
+
+        if not file_path.is_file():
+            continue
+
+        relative_path = file_path.relative_to(project_path)
+
         if any(
             part in ignored_directories
-            for part in file_path.relative_to(project_path).parts
+            for part in relative_path.parts
         ):
             continue
 
-        all_chunks.extend(
-            extract_python_file(file_path, project_path)
-        )
+        if file_path.suffix.lower() not in supported_extensions:
+            continue
+
+        if file_path.suffix.lower() == ".py":
+            chunks = extract_python_file(
+                file_path,
+                project_path
+            )
+
+        else:
+            chunks = extract_javascript_file(
+                file_path,
+                project_path
+            )
+
+        all_chunks.extend(chunks)
 
     return all_chunks

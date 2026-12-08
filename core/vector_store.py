@@ -124,6 +124,7 @@ def build_code_index(code_chunks):
             "file_path": chunk["file_path"],
             "symbol_name": chunk["symbol_name"],
             "symbol_type": chunk["symbol_type"],
+            "language": chunk.get("language", "python"),
             "start_line": chunk["start_line"],
             "end_line": chunk["end_line"],
         }
