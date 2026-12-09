@@ -3,6 +3,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from core.architecture_analyzer import build_architecture
 from core.code_analyzer import analyze_project_code
 from core.code_extractor import extract_project_code
 from core.dependency_analyzer import analyze_dependencies
@@ -10,6 +11,7 @@ from core.entry_point_analyzer import analyze_entry_points
 from core.javascript_analyzer import analyze_javascript_project
 from core.language_detector import detect_languages
 from core.project_profiler import build_project_profile
+from core.relationship_resolver import resolve_javascript_imports
 from core.repository_analyzer import analyze_repository
 from core.vector_store import build_code_index, search_code
 from core.zip_handler import extract_project
@@ -152,6 +154,8 @@ if uploaded_file is not None:
                     "search_results",
                     "last_search_question",
                     "project_profile",
+                    "javascript_relationships",
+                    "architecture",
                 ]:
                     st.session_state.pop(key, None)
 
@@ -178,6 +182,21 @@ if uploaded_file is not None:
                 # Extract source code for project understanding and search
                 code_chunks = extract_project_code(project_path)
                 st.session_state.code_chunks = code_chunks
+
+                # Resolve JavaScript and JSX file relationships.
+                javascript_relationships = resolve_javascript_imports(
+                    project_path,
+                    javascript_results,
+                )
+                st.session_state.javascript_relationships = javascript_relationships
+
+                # Build the combined repository architecture graph.
+                architecture = build_architecture(
+                    internal_dependencies=dependencies,
+                    javascript_relationships=javascript_relationships,
+                    code_chunks=code_chunks,
+                )
+                st.session_state.architecture = architecture
 
                 # Build the structured project evidence profile
                 project_profile = build_project_profile(
@@ -311,6 +330,99 @@ if "analysis" in st.session_state:
 
     else:
         st.info("No internal Python dependencies detected.")
+
+    # --------------------------------------------------
+    # ARCHITECTURE OVERVIEW
+    # --------------------------------------------------
+
+    st.divider()
+    st.subheader("Architecture Overview")
+
+    architecture = st.session_state.get("architecture")
+
+    if architecture:
+        statistics = architecture["statistics"]
+        nodes = architecture["nodes"]
+        edges = architecture["edges"]
+
+        symbol_nodes = [node for node in nodes if node["type"] != "file"]
+
+        col1, col2, col3, col4 = st.columns(4)
+
+        col1.metric("Graph nodes", statistics["total_nodes"])
+        col2.metric("Code symbols", len(symbol_nodes))
+        col3.metric(
+            "Resolved imports",
+            statistics["resolved_imports"],
+        )
+        col4.metric(
+            "Unresolved imports",
+            statistics["unresolved_imports"],
+        )
+
+        # Show confirmed file-to-file relationships.
+        import_edges = [
+            edge
+            for edge in edges
+            if edge["relationship"] == "imports" and edge["target"] is not None
+        ]
+
+        st.markdown("**Resolved file relationships**")
+
+        if import_edges:
+            for edge in import_edges:
+                source = edge["source"].replace("file:", "", 1)
+                target = edge["target"].replace("file:", "", 1)
+
+                st.write(f"**{source}** → **{target}**")
+
+                evidence = edge.get("evidence", {})
+                details = []
+
+                if evidence.get("line") is not None:
+                    details.append(f"Line {evidence['line']}")
+
+                if evidence.get("statement"):
+                    details.append(evidence["statement"])
+
+                if details:
+                    st.caption(" · ".join(details))
+
+        else:
+            st.info("No resolved file-to-file imports were found.")
+
+        # Show imports that could not be resolved.
+        unresolved_edges = [edge for edge in edges if edge["target"] is None]
+
+        with st.expander(f"Unresolved relationships ({len(unresolved_edges)})"):
+            if unresolved_edges:
+                for edge in unresolved_edges:
+                    source = edge["source"].replace("file:", "", 1)
+                    evidence = edge.get("evidence", {})
+
+                    st.warning(f"Unresolved import in {source}")
+
+                    if evidence.get("statement"):
+                        st.code(evidence["statement"], language="javascript")
+
+                    if evidence.get("line") is not None:
+                        st.caption(f"Line {evidence['line']}")
+
+            else:
+                st.success("No unresolved relationships.")
+
+        # Show which files contain extracted symbols.
+        with st.expander("Code symbols in the architecture"):
+            if symbol_nodes:
+                for node in symbol_nodes:
+                    st.write(
+                        f"**{node['name']}** ({node['type']}) — {node['file_path']}"
+                    )
+            else:
+                st.info("No code symbols were extracted.")
+
+    else:
+        st.info("Architecture analysis is not available.")
 
     # --------------------------------------------------
     # DETECTED DEPENDENCIES
