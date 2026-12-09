@@ -1,3 +1,4 @@
+import hashlib
 import re
 from pathlib import Path
 
@@ -5,7 +6,15 @@ import chromadb
 from sentence_transformers import SentenceTransformer
 
 DATABASE_PATH = Path("devready_chroma")
-COLLECTION_NAME = "devready_code"
+
+
+def get_collection_name(project_id):
+    """Generate a separate ChromaDB collection name for each project."""
+    project_hash = hashlib.sha256(project_id.encode("utf-8")).hexdigest()[:24]
+
+    return f"devready_{project_hash}"
+
+
 EMBEDDING_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 # Initial relevance thresholds.
 # These will be calibrated through retrieval tests.
@@ -88,7 +97,7 @@ def prepare_search_text(chunk):
     )
 
 
-def build_code_index(code_chunks):
+def build_code_index(code_chunks, project_id):
     """Create a searchable index of project code."""
 
     if not code_chunks:
@@ -104,13 +113,15 @@ def build_code_index(code_chunks):
 
     client = chromadb.PersistentClient(path=str(DATABASE_PATH))
 
+    collection_name = get_collection_name(project_id)
+
     try:
-        client.delete_collection(COLLECTION_NAME)
+        client.delete_collection(collection_name)
     except chromadb.errors.NotFoundError:
         pass
 
     collection = client.create_collection(
-        name=COLLECTION_NAME,
+        name=collection_name,
         metadata={"hnsw:space": "cosine"},
     )
 
@@ -157,7 +168,7 @@ def build_code_index(code_chunks):
     return collection.count()
 
 
-def search_code(query, top_k=5):
+def search_code(query, project_id, top_k=5):
     """
     Combine semantic search and keyword search
     using Reciprocal Rank Fusion.
@@ -169,7 +180,7 @@ def search_code(query, top_k=5):
     client = chromadb.PersistentClient(path=str(DATABASE_PATH))
 
     try:
-        collection = client.get_collection(name=COLLECTION_NAME)
+        collection = client.get_collection(name=get_collection_name(project_id))
     except chromadb.errors.NotFoundError as error:
         raise ValueError("No code index exists. Index a project first.") from error
 

@@ -1,6 +1,9 @@
-
 streamlit
 chromadb
 sentence-transformers
 tree-sitter
 tree-sitter-javascript
+openai
+langgraph
+langchain-openai
+python-dotenv

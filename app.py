@@ -1,4 +1,5 @@
 import json
+import uuid
 from pathlib import Path
 
 import streamlit as st
@@ -132,6 +133,7 @@ if uploaded_file is not None:
         try:
             with st.spinner("Inspecting your repository..."):
                 temp_directory, project_path = extract_project(uploaded_file)
+                st.session_state.project_id = uuid.uuid4().hex
 
                 previous = st.session_state.get("project_temp")
 
@@ -684,7 +686,9 @@ if "analysis" in st.session_state:
         if st.button("Build searchable code index", type="primary"):
             try:
                 with st.spinner("Creating embeddings and storing code in ChromaDB..."):
-                    indexed_count = build_code_index(st.session_state.code_chunks)
+                    indexed_count = build_code_index(
+                        st.session_state.code_chunks, st.session_state.project_id
+                    )
 
                     st.session_state.index_count = indexed_count
 
@@ -711,7 +715,9 @@ if "analysis" in st.session_state:
             else:
                 try:
                     with st.spinner("Searching your code..."):
-                        matches = search_code(question, top_k=5)
+                        matches = search_code(
+                            question, project_id=st.session_state.project_id, top_k=5
+                        )
 
                     st.session_state.search_results = matches
                     st.session_state.last_search_question = question
