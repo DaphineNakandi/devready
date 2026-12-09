@@ -12,18 +12,28 @@ def make_file_node(file_path):
 
 
 def make_symbol_node(chunk):
-    """Create a node representing an extracted code symbol."""
+    """Create a uniquely identifiable node representing a code symbol."""
     file_path = chunk["file_path"]
     symbol_name = chunk["symbol_name"]
     symbol_type = chunk["symbol_type"]
+    class_name = chunk.get("class_name")
+    start_line = chunk.get("start_line")
+
+    if symbol_type == "method" and class_name:
+        qualified_name = f"{class_name}.{symbol_name}"
+    else:
+        qualified_name = symbol_name
+
+    symbol_id = f"symbol:{file_path}:{symbol_type}:{qualified_name}:{start_line}"
 
     return {
-        "id": f"symbol:{file_path}:{symbol_name}",
+        "id": symbol_id,
         "type": symbol_type,
         "name": symbol_name,
         "file_path": file_path,
         "language": chunk.get("language"),
-        "start_line": chunk.get("start_line"),
+        "class_name": class_name,
+        "start_line": start_line,
         "end_line": chunk.get("end_line"),
     }
 
