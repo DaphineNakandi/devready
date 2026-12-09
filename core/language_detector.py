@@ -1,6 +1,4 @@
-
 from pathlib import Path
-
 
 IGNORED_DIRECTORIES = {
     ".git",
@@ -62,43 +60,33 @@ def detect_languages(project_path):
     language_files = {}
 
     for file_path in project_path.rglob("*"):
-
         if not file_path.is_file():
             continue
 
         relative_path = file_path.relative_to(project_path)
 
-        if any(
-            part in IGNORED_DIRECTORIES
-            for part in relative_path.parts
-        ):
+        if any(part in IGNORED_DIRECTORIES for part in relative_path.parts):
             continue
 
-        language = LANGUAGE_EXTENSIONS.get(
-            file_path.suffix.lower()
-        )
+        language = LANGUAGE_EXTENSIONS.get(file_path.suffix.lower())
 
         if language is None:
             continue
 
-        language_files.setdefault(language, []).append(
-            relative_path.as_posix()
-        )
+        language_files.setdefault(language, []).append(relative_path.as_posix())
 
     results = []
 
     for language, files in sorted(
-        language_files.items(),
-        key=lambda item: (-len(item[1]), item[0])
+        language_files.items(), key=lambda item: (-len(item[1]), item[0])
     ):
-
-        results.append({
-            "language": language,
-            "file_count": len(files),
-            "files": sorted(files),
-            "analyzer_available": (
-                language in SUPPORTED_ANALYZERS
-            ),
-        })
+        results.append(
+            {
+                "language": language,
+                "file_count": len(files),
+                "files": sorted(files),
+                "analyzer_available": (language in SUPPORTED_ANALYZERS),
+            }
+        )
 
     return results

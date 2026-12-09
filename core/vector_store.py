@@ -1,22 +1,52 @@
-
 import re
 from pathlib import Path
 
 import chromadb
 from sentence_transformers import SentenceTransformer
 
-
 DATABASE_PATH = Path("devready_chroma")
 COLLECTION_NAME = "devready_code"
 EMBEDDING_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+# Initial relevance thresholds.
+# These will be calibrated through retrieval tests.
+MAX_SEMANTIC_DISTANCE = 0.65
+MIN_KEYWORD_SCORE = 2
+
 
 # Common words that do not help identify code.
 STOP_WORDS = {
-    "a", "an", "and", "are", "as", "at", "be", "by",
-    "does", "do", "for", "from", "how", "in", "is",
-    "it", "of", "on", "or", "the", "to", "what",
-    "when", "where", "which", "who", "why", "with",
-    "application", "function", "code", "handle",
+    "a",
+    "an",
+    "and",
+    "are",
+    "as",
+    "at",
+    "be",
+    "by",
+    "does",
+    "do",
+    "for",
+    "from",
+    "how",
+    "in",
+    "is",
+    "it",
+    "of",
+    "on",
+    "or",
+    "the",
+    "to",
+    "what",
+    "when",
+    "where",
+    "which",
+    "who",
+    "why",
+    "with",
+    "application",
+    "function",
+    "code",
+    "handle",
 }
 
 _embedding_model = None
@@ -27,9 +57,7 @@ def get_embedding_model():
     global _embedding_model
 
     if _embedding_model is None:
-        _embedding_model = SentenceTransformer(
-            EMBEDDING_MODEL_NAME
-        )
+        _embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
 
     return _embedding_model
 
@@ -47,11 +75,7 @@ def tokenize(text):
         text.lower(),
     )
 
-    return {
-        token
-        for token in tokens
-        if len(token) > 1 and token not in STOP_WORDS
-    }
+    return {token for token in tokens if len(token) > 1 and token not in STOP_WORDS}
 
 
 def prepare_search_text(chunk):
@@ -71,23 +95,18 @@ def build_code_index(code_chunks):
         raise ValueError("No code sections were provided.")
 
     # Ignore broad module chunks.
-    useful_chunks = [
-        chunk for chunk in code_chunks
-        if chunk["symbol_type"] != "module"
-    ]
+    useful_chunks = [chunk for chunk in code_chunks if chunk["symbol_type"] != "module"]
 
     if not useful_chunks:
         raise ValueError("No searchable functions or classes found.")
 
     model = get_embedding_model()
 
-    client = chromadb.PersistentClient(
-        path=str(DATABASE_PATH)
-    )
+    client = chromadb.PersistentClient(path=str(DATABASE_PATH))
 
     try:
         client.delete_collection(COLLECTION_NAME)
-    except Exception:
+    except chromadb.errors.NotFoundError:
         pass
 
     collection = client.create_collection(
@@ -96,26 +115,17 @@ def build_code_index(code_chunks):
     )
 
     # Enriched text is used for embeddings.
-    search_texts = [
-        prepare_search_text(chunk)
-        for chunk in useful_chunks
-    ]
+    search_texts = [prepare_search_text(chunk) for chunk in useful_chunks]
 
     embeddings = model.encode(
         search_texts,
         normalize_embeddings=True,
     ).tolist()
 
-    ids = [
-        f"code_{index}"
-        for index in range(len(useful_chunks))
-    ]
+    ids = [f"code_{index}" for index in range(len(useful_chunks))]
 
     # Store original source code, not the enriched search text.
-    documents = [
-        chunk["source_code"]
-        for chunk in useful_chunks
-    ]
+    documents = [chunk["source_code"] for chunk in useful_chunks]
 
     metadatas = []
 
@@ -133,9 +143,7 @@ def build_code_index(code_chunks):
             metadata["class_name"] = chunk["class_name"]
 
         if chunk.get("methods"):
-            metadata["methods"] = ", ".join(
-                chunk["methods"]
-            )
+            metadata["methods"] = ", ".join(chunk["methods"])
 
         metadatas.append(metadata)
 
@@ -158,18 +166,12 @@ def search_code(query, top_k=5):
     if not query.strip():
         raise ValueError("Please enter a search question.")
 
-    client = chromadb.PersistentClient(
-        path=str(DATABASE_PATH)
-    )
+    client = chromadb.PersistentClient(path=str(DATABASE_PATH))
 
     try:
-        collection = client.get_collection(
-            name=COLLECTION_NAME
-        )
-    except Exception:
-        raise ValueError(
-            "No code index exists. Index a project first."
-        )
+        collection = client.get_collection(name=COLLECTION_NAME)
+    except chromadb.errors.NotFoundError as error:
+        raise ValueError("No code index exists. Index a project first.") from error
 
     total = collection.count()
 
@@ -215,41 +217,33 @@ def search_code(query, top_k=5):
 
     query_tokens = tokenize(query)
 
-    stored_records = collection.get(
-        include=["documents", "metadatas"]
-    )
+    stored_records = collection.get(include=["documents", "metadatas"])
 
     keyword_scores = {}
 
     for index, item_id in enumerate(stored_records["ids"]):
-
         document = stored_records["documents"][index]
         metadata = stored_records["metadatas"][index]
 
         # Names and file information receive more weight.
-        identifier_text = " ".join([
-            metadata.get("file_path", ""),
-            metadata.get("symbol_name", ""),
-            metadata.get("symbol_type", ""),
-            metadata.get("class_name", ""),
-            metadata.get("methods", ""),
-        ])
+        identifier_text = " ".join(
+            [
+                metadata.get("file_path", ""),
+                metadata.get("symbol_name", ""),
+                metadata.get("symbol_type", ""),
+                metadata.get("class_name", ""),
+                metadata.get("methods", ""),
+            ]
+        )
 
         identifier_tokens = tokenize(identifier_text)
         source_tokens = tokenize(document)
 
-        identifier_matches = len(
-            query_tokens & identifier_tokens
-        )
+        identifier_matches = len(query_tokens & identifier_tokens)
 
-        source_matches = len(
-            query_tokens & source_tokens
-        )
+        source_matches = len(query_tokens & source_tokens)
 
-        score = (
-            identifier_matches * 3
-            + source_matches
-        )
+        score = identifier_matches * 3 + source_matches
 
         if score > 0:
             keyword_scores[item_id] = score
@@ -280,27 +274,19 @@ def search_code(query, top_k=5):
         for index, item_id in enumerate(stored_records["ids"])
     }
 
-    candidate_ids = (
-        set(semantic_ranks)
-        | set(keyword_ranks)
-    )
+    candidate_ids = set(semantic_ranks) | set(keyword_ranks)
 
     fusion_constant = 60
     combined_scores = {}
 
     for item_id in candidate_ids:
-
         score = 0
 
         if item_id in semantic_ranks:
-            score += 1 / (
-                fusion_constant + semantic_ranks[item_id]
-            )
+            score += 1 / (fusion_constant + semantic_ranks[item_id])
 
         if item_id in keyword_ranks:
-            score += 1 / (
-                fusion_constant + keyword_ranks[item_id]
-            )
+            score += 1 / (fusion_constant + keyword_ranks[item_id])
 
         combined_scores[item_id] = score
 
@@ -311,21 +297,40 @@ def search_code(query, top_k=5):
     )
 
     # -----------------------------------
+    # 4. Filter out irrelevant results
+    # -----------------------------------
+
+    relevant_ids = [
+        item_id
+        for item_id in ranked_ids
+        if (
+            semantic_distances.get(item_id) is not None
+            and semantic_distances[item_id] <= MAX_SEMANTIC_DISTANCE
+        )
+        or keyword_scores.get(item_id, 0) >= MIN_KEYWORD_SCORE
+    ]
+
+    # No sufficiently relevant evidence was found.
+    if not relevant_ids:
+        return []
+
+    # -----------------------------------
     # 4. Return original code and evidence
     # -----------------------------------
 
     matches = []
 
-    for item_id in ranked_ids[:top_k]:
-
+    for item_id in relevant_ids[:top_k]:
         record = records[item_id]
 
-        matches.append({
-            "source_code": record["source_code"],
-            "metadata": record["metadata"],
-            "distance": semantic_distances.get(item_id),
-            "keyword_score": keyword_scores.get(item_id, 0),
-            "combined_score": combined_scores[item_id],
-        })
+        matches.append(
+            {
+                "source_code": record["source_code"],
+                "metadata": record["metadata"],
+                "distance": semantic_distances.get(item_id),
+                "keyword_score": keyword_scores.get(item_id, 0),
+                "combined_score": combined_scores[item_id],
+            }
+        )
 
     return matches

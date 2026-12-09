@@ -1,7 +1,5 @@
-
 import ast
 from pathlib import Path
-
 
 IGNORED_DIRECTORIES = {
     ".git",
@@ -20,7 +18,6 @@ def get_python_files(project_path):
     python_files = []
 
     for file_path in project_path.rglob("*.py"):
-
         if any(
             part in IGNORED_DIRECTORIES
             for part in file_path.relative_to(project_path).parts
@@ -71,12 +68,8 @@ def analyze_dependencies(project_path):
     dependencies = []
 
     for file_path in python_files:
-
         try:
-            source = file_path.read_text(
-                encoding="utf-8",
-                errors="replace"
-            )
+            source = file_path.read_text(encoding="utf-8", errors="replace")
             tree = ast.parse(source)
 
         except (SyntaxError, OSError, ValueError):
@@ -85,30 +78,21 @@ def analyze_dependencies(project_path):
         imported_modules = set()
 
         for node in ast.walk(tree):
-
             if isinstance(node, ast.Import):
-
                 for alias in node.names:
                     imported_modules.add(alias.name)
 
             elif isinstance(node, ast.ImportFrom):
-
                 module = node.module or ""
 
                 # Handle relative imports.
                 if node.level > 0:
-
-                    current_module = get_module_name(
-                        file_path,
-                        project_path
-                    )
+                    current_module = get_module_name(file_path, project_path)
 
                     package_parts = current_module.split(".")[:-1]
 
                     if node.level > 1:
-                        package_parts = package_parts[
-                            :-(node.level - 1)
-                        ]
+                        package_parts = package_parts[: -(node.level - 1)]
 
                     if module:
                         package_parts.extend(module.split("."))
@@ -120,38 +104,25 @@ def analyze_dependencies(project_path):
 
         # Match imports against files in this repository.
         for imported_module in imported_modules:
-
             matching_module = None
 
-            for module_name in sorted(
-                module_map,
-                key=len,
-                reverse=True
-            ):
-
-                if (
-                    imported_module == module_name
-                    or imported_module.startswith(module_name + ".")
+            for module_name in sorted(module_map, key=len, reverse=True):
+                if imported_module == module_name or imported_module.startswith(
+                    module_name + "."
                 ):
                     matching_module = module_name
                     break
 
             if matching_module:
-
                 target_file = module_map[matching_module]
 
                 if target_file != file_path:
-
-                    dependencies.append({
-                        "source": file_path.relative_to(
-                            project_path
-                        ).as_posix(),
-
-                        "target": target_file.relative_to(
-                            project_path
-                        ).as_posix(),
-
-                        "import": imported_module,
-                    })
+                    dependencies.append(
+                        {
+                            "source": file_path.relative_to(project_path).as_posix(),
+                            "target": target_file.relative_to(project_path).as_posix(),
+                            "import": imported_module,
+                        }
+                    )
 
     return dependencies

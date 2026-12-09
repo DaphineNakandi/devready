@@ -1,7 +1,5 @@
-
 import ast
 from pathlib import Path
-
 
 IGNORED_DIRECTORIES = {
     ".git",
@@ -33,7 +31,6 @@ def get_python_files(project_path):
     python_files = []
 
     for file_path in project_path.rglob("*.py"):
-
         relative_parts = file_path.relative_to(project_path).parts
 
         if any(part in IGNORED_DIRECTORIES for part in relative_parts):
@@ -48,7 +45,6 @@ def has_main_guard(tree):
     """Check whether a file contains an if __name__ == '__main__' block."""
 
     for node in ast.walk(tree):
-
         if not isinstance(node, ast.If):
             continue
 
@@ -89,17 +85,13 @@ def imports_streamlit(tree):
     """Check whether a file imports Streamlit."""
 
     for node in ast.walk(tree):
-
         if isinstance(node, ast.Import):
-
             for alias in node.names:
                 if alias.name == "streamlit":
                     return True
 
-        elif isinstance(node, ast.ImportFrom):
-
-            if node.module == "streamlit":
-                return True
+        elif isinstance(node, ast.ImportFrom) and node.module == "streamlit":
+            return True
 
     return False
 
@@ -113,12 +105,8 @@ def analyze_entry_points(project_path):
     results = []
 
     for file_path in python_files:
-
         try:
-            source = file_path.read_text(
-                encoding="utf-8",
-                errors="replace"
-            )
+            source = file_path.read_text(encoding="utf-8", errors="replace")
 
             tree = ast.parse(source)
 
@@ -133,53 +121,38 @@ def analyze_entry_points(project_path):
 
         # Rule 1: Look for conventional entry-point filenames.
         if filename in ENTRY_POINT_NAMES:
-
             reasons.append(ENTRY_POINT_NAMES[filename])
 
         # Rule 2: Look for a Python main guard.
         if has_main_guard(tree):
-
-            reasons.append(
-                "Contains an if __name__ == '__main__' block"
-            )
+            reasons.append("Contains an if __name__ == '__main__' block")
 
             confidence = "High"
 
         # Rule 3: Identify Streamlit applications.
         if imports_streamlit(tree):
-
-            reasons.append(
-                "Imports Streamlit and may launch a user interface"
-            )
+            reasons.append("Imports Streamlit and may launch a user interface")
 
             entry_type = "Streamlit application"
             confidence = "High"
 
         # Rule 4: Identify Django's conventional management script.
         if filename == "manage.py":
-
             entry_type = "Django management entry point"
             confidence = "High"
 
         # Only report files with at least one detection signal.
         if reasons:
-
-            results.append({
-                "file": file_path.relative_to(
-                    project_path
-                ).as_posix(),
-
-                "type": entry_type,
-                "reasons": reasons,
-                "confidence": confidence,
-            })
+            results.append(
+                {
+                    "file": file_path.relative_to(project_path).as_posix(),
+                    "type": entry_type,
+                    "reasons": reasons,
+                    "confidence": confidence,
+                }
+            )
 
     # Show stronger candidates first.
-    results.sort(
-        key=lambda item: (
-            item["confidence"] != "High",
-            item["file"]
-        )
-    )
+    results.sort(key=lambda item: (item["confidence"] != "High", item["file"]))
 
     return results

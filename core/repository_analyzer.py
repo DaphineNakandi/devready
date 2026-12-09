@@ -1,7 +1,5 @@
-
-from pathlib import Path
 import tomllib
-
+from pathlib import Path
 
 IGNORED_DIRS = {
     ".git",
@@ -20,7 +18,6 @@ IGNORED_BINARY_SUFFIXES = {
 }
 
 
-
 def get_dependencies(project_path):
     """Find dependencies in supported Python configuration files."""
 
@@ -29,31 +26,21 @@ def get_dependencies(project_path):
 
     config_files = []
 
-    for filename in ["requirements.txt", "requirements-dev.txt",
-                     "pyproject.toml"]:
-
+    for filename in ["requirements.txt", "requirements-dev.txt", "pyproject.toml"]:
         config_files.extend(project_path.rglob(filename))
 
     for path in config_files:
-
-        if any(
-            part in IGNORED_DIRS
-            for part in path.relative_to(project_path).parts
-        ):
+        if any(part in IGNORED_DIRS for part in path.relative_to(project_path).parts):
             continue
 
         if path.name.startswith("requirements"):
             try:
-                content = path.read_text(
-                    encoding="utf-8",
-                    errors="replace"
-                )
+                content = path.read_text(encoding="utf-8", errors="replace")
 
                 dependencies.extend(
                     line.strip()
                     for line in content.splitlines()
-                    if line.strip()
-                    and not line.strip().startswith("#")
+                    if line.strip() and not line.strip().startswith("#")
                 )
 
             except OSError:
@@ -64,13 +51,9 @@ def get_dependencies(project_path):
                 with path.open("rb") as file:
                     config = tomllib.load(file)
 
-                dependencies.extend(
-                    config.get("project", {}).get("dependencies", [])
-                )
+                dependencies.extend(config.get("project", {}).get("dependencies", []))
 
-                optional = config.get("project", {}).get(
-                    "optional-dependencies", {}
-                )
+                optional = config.get("project", {}).get("optional-dependencies", {})
 
                 for group in optional.values():
                     dependencies.extend(group)
@@ -105,7 +88,6 @@ def analyze_repository(project_path):
     directories = set()
 
     for path in project_path.rglob("*"):
-
         relative_path = path.relative_to(project_path)
 
         if any(part in IGNORED_DIRS for part in relative_path.parts):
