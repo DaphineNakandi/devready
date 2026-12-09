@@ -1,3 +1,4 @@
+import ast
 from pathlib import Path
 
 
@@ -49,16 +50,134 @@ def make_edge(source, target, relationship, confidence, evidence):
     }
 
 
+class FunctionCallVisitor(ast.NodeVisitor):
+    """Collect function calls inside one function or method."""
+
+    def __init__(self):
+        self.calls = []
+
+    def visit_root(self, node):
+        """Visit the root function's body without skipping it."""
+        for child in node.body:
+            self.visit(child)
+
+    def visit_FunctionDef(self, node):
+        # Do not enter nested functions.
+        return
+
+    def visit_AsyncFunctionDef(self, node):
+        # Do not enter nested async functions.
+        return
+
+    def visit_ClassDef(self, node):
+        # Do not enter nested classes.
+        return
+
+    def visit_Lambda(self, node):
+        # Keep calls inside separate lambda scopes out of this analysis.
+        return
+
+    def visit_Call(self, node):
+        function = node.func
+
+        if isinstance(function, ast.Name):
+            call_name = function.id
+
+        elif isinstance(function, ast.Attribute):
+            call_name = function.attr
+
+        else:
+            call_name = None
+
+        if call_name:
+            self.calls.append(
+                {
+                    "name": call_name,
+                    "expression": ast.unparse(function),
+                    "line": node.lineno,
+                }
+            )
+
+        self.generic_visit(node)
+
+
+def extract_python_call_relationships(chunk):
+    """Extract calls from a Python function or class chunk."""
+    if chunk.get("language") != "python":
+        return []
+
+    try:
+        tree = ast.parse(chunk.get("source_code", ""))
+    except (SyntaxError, ValueError):
+        return []
+
+    base_line = (chunk.get("start_line") or 1) - 1
+    relationships = []
+
+    if chunk["symbol_type"] == "function":
+        definitions = [
+            node
+            for node in tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        ]
+
+        for definition in definitions:
+            visitor = FunctionCallVisitor()
+            visitor.visit_root(definition)
+
+            relationships.extend(
+                {
+                    "caller_name": definition.name,
+                    "caller_type": "function",
+                    "class_name": None,
+                    "caller_line": base_line + definition.lineno,
+                    "call": call["name"],
+                    "call_line": base_line + call["line"],
+                    "expression": call["expression"],
+                }
+                for call in visitor.calls
+            )
+
+    elif chunk["symbol_type"] == "class":
+        definitions = [node for node in tree.body if isinstance(node, ast.ClassDef)]
+
+        for class_definition in definitions:
+            for method in class_definition.body:
+                if not isinstance(
+                    method,
+                    (ast.FunctionDef, ast.AsyncFunctionDef),
+                ):
+                    continue
+
+                visitor = FunctionCallVisitor()
+                visitor.visit_root(method)
+
+                relationships.extend(
+                    {
+                        "caller_name": method.name,
+                        "caller_type": "method",
+                        "class_name": class_definition.name,
+                        "caller_line": base_line + method.lineno,
+                        "call": call["name"],
+                        "call_line": base_line + call["line"],
+                        "expression": call["expression"],
+                    }
+                    for call in visitor.calls
+                )
+
+    return relationships
+
+
 def build_architecture(
     internal_dependencies,
     javascript_relationships,
     code_chunks,
 ):
     """
-    Build a preliminary architecture graph from existing analysis results.
+    Build a repository architecture graph.
 
-    Nodes represent files and extracted symbols.
-    Edges represent imports and file-to-symbol containment.
+    Nodes represent files, classes, functions and methods.
+    Edges represent containment, imports and statically detected calls.
     """
     nodes = {}
     edges = []
@@ -66,7 +185,7 @@ def build_architecture(
     def add_node(node):
         nodes[node["id"]] = node
 
-    # Add file and symbol nodes from extracted source code.
+    # Add file and extracted symbol nodes.
     for chunk in code_chunks:
         file_path = chunk["file_path"]
 
@@ -91,13 +210,58 @@ def build_architecture(
             )
         )
 
-    # Convert existing Python internal dependencies into graph edges.
-    for dependency in internal_dependencies:
-        source_path = dependency["source"]
-        target_path = dependency["target"]
+        # Create individual method nodes from extracted class chunks.
+        if chunk.get("language") == "python" and chunk.get("symbol_type") == "class":
+            try:
+                tree = ast.parse(chunk.get("source_code", ""))
+            except (SyntaxError, ValueError):
+                tree = None
 
-        source_node = make_file_node(source_path)
-        target_node = make_file_node(target_path)
+            if tree:
+                base_line = (chunk.get("start_line") or 1) - 1
+
+                for class_definition in tree.body:
+                    if not isinstance(class_definition, ast.ClassDef):
+                        continue
+
+                    for method in class_definition.body:
+                        if not isinstance(
+                            method,
+                            (ast.FunctionDef, ast.AsyncFunctionDef),
+                        ):
+                            continue
+
+                        method_chunk = {
+                            "file_path": file_path,
+                            "symbol_name": method.name,
+                            "symbol_type": "method",
+                            "language": "python",
+                            "class_name": class_definition.name,
+                            "start_line": base_line + method.lineno,
+                            "end_line": base_line + method.end_lineno,
+                        }
+
+                        method_node = make_symbol_node(method_chunk)
+                        add_node(method_node)
+
+                        edges.append(
+                            make_edge(
+                                source=symbol_node["id"],
+                                target=method_node["id"],
+                                relationship="contains",
+                                confidence="confirmed",
+                                evidence={
+                                    "file": file_path,
+                                    "start_line": method_node["start_line"],
+                                    "end_line": method_node["end_line"],
+                                },
+                            )
+                        )
+
+    # Convert Python internal dependencies into import edges.
+    for dependency in internal_dependencies:
+        source_node = make_file_node(dependency["source"])
+        target_node = make_file_node(dependency["target"])
 
         add_node(source_node)
         add_node(target_node)
@@ -109,20 +273,19 @@ def build_architecture(
                 relationship="imports",
                 confidence="confirmed",
                 evidence={
-                    "file": source_path,
+                    "file": dependency["source"],
                     "statement": dependency.get("import"),
                     "line": None,
                 },
             )
         )
 
-    # Add resolved and unresolved JavaScript/JSX imports.
+    # Add JavaScript/JSX import relationships.
     for relationship in javascript_relationships:
-        source_path = relationship["source"]
-        target_path = relationship.get("target")
-
-        source_node = make_file_node(source_path)
+        source_node = make_file_node(relationship["source"])
         add_node(source_node)
+
+        target_path = relationship.get("target")
 
         if target_path:
             target_node = make_file_node(target_path)
@@ -141,14 +304,89 @@ def build_architecture(
             )
         )
 
-    # Calculate graph statistics after building all nodes and edges.
+    # Build a lookup of extracted function and method definitions.
+    definitions = {}
+
+    for node in nodes.values():
+        if node["type"] not in {"function", "method"}:
+            continue
+
+        definitions.setdefault(node["name"], []).append(node)
+
+    # Connect detected Python calls to matching local definitions.
+    for chunk in code_chunks:
+        for call in extract_python_call_relationships(chunk):
+            candidates = definitions.get(call["call"], [])
+
+            # Prefer a method defined in the same class for self.method().
+            if call["caller_type"] == "method" and call["expression"].startswith(
+                "self."
+            ):
+                same_class = [
+                    candidate
+                    for candidate in candidates
+                    if candidate.get("class_name") == call["class_name"]
+                    and candidate["file_path"] == chunk["file_path"]
+                ]
+
+                if same_class:
+                    candidates = same_class
+
+            if not candidates:
+                continue
+
+            caller_candidates = [
+                node
+                for node in definitions.get(call["caller_name"], [])
+                if (
+                    node["file_path"] == chunk["file_path"]
+                    and node["start_line"] == call["caller_line"]
+                    and node["type"] == call["caller_type"]
+                    and node.get("class_name") == call["class_name"]
+                )
+            ]
+
+            if len(caller_candidates) != 1:
+                continue
+
+            caller = caller_candidates[0]
+
+            evidence = {
+                "file": chunk["file_path"],
+                "line": call["call_line"],
+                "expression": call["expression"],
+            }
+
+            if len(candidates) == 1:
+                target = candidates[0]
+
+                edges.append(
+                    make_edge(
+                        source=caller["id"],
+                        target=target["id"],
+                        relationship="calls",
+                        confidence="static_match",
+                        evidence=evidence,
+                    )
+                )
+            else:
+                evidence["candidate_ids"] = [
+                    candidate["id"] for candidate in candidates
+                ]
+
+                edges.append(
+                    make_edge(
+                        source=caller["id"],
+                        target=None,
+                        relationship="calls",
+                        confidence="ambiguous",
+                        evidence=evidence,
+                    )
+                )
+
     import_edges = [edge for edge in edges if edge["relationship"] == "imports"]
-
     containment_edges = [edge for edge in edges if edge["relationship"] == "contains"]
-
-    resolved_imports = [edge for edge in import_edges if edge["target"] is not None]
-
-    unresolved_imports = [edge for edge in import_edges if edge["target"] is None]
+    call_edges = [edge for edge in edges if edge["relationship"] == "calls"]
 
     return {
         "nodes": list(nodes.values()),
@@ -157,8 +395,15 @@ def build_architecture(
             "total_nodes": len(nodes),
             "total_edges": len(edges),
             "total_imports": len(import_edges),
-            "resolved_imports": len(resolved_imports),
-            "unresolved_imports": len(unresolved_imports),
+            "resolved_imports": sum(
+                edge["target"] is not None for edge in import_edges
+            ),
+            "unresolved_imports": sum(edge["target"] is None for edge in import_edges),
             "containment_relationships": len(containment_edges),
+            "total_calls": len(call_edges),
+            "resolved_calls": sum(edge["target"] is not None for edge in call_edges),
+            "ambiguous_calls": sum(
+                edge["confidence"] == "ambiguous" for edge in call_edges
+            ),
         },
     }
