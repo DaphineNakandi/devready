@@ -6,11 +6,10 @@ from core.code_extractor import extract_project_code
 from core.dependency_analyzer import analyze_dependencies
 from core.entry_point_analyzer import analyze_entry_points
 from core.javascript_analyzer import analyze_javascript_project
+from core.language_detector import detect_languages
 from core.project_profiler import build_project_profile
 from core.relationship_resolver import resolve_javascript_imports
 from core.repository_analyzer import analyze_repository
-from core.language_detector import detect_languages
-
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 

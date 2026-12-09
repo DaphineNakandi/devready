@@ -11,7 +11,6 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from core.llm_client import get_llm
 from core.vector_store import search_code
 
-
 EXCLUDED_DIRECTORIES = {
     ".git",
     ".venv",
