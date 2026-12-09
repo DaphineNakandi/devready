@@ -399,8 +399,9 @@ def create_devready_agent(
     return graph_builder.compile()
 
 
-def ask_devready(agent, question):
-    """Ask DevReady a question and return its final response."""
+def ask_devready(agent, question, conversation_history=None):
+    """Ask DevReady a question while preserving conversation context."""
+
     system_message = SystemMessage(
         content=(
             "You are DevReady, a repository-aware technical mentor and "
@@ -424,14 +425,20 @@ def ask_devready(agent, question):
         )
     )
 
+    messages = [system_message]
+
+    for item in conversation_history or []:
+        role = item.get("role")
+        content = item.get("content")
+
+        if role in {"user", "assistant"} and isinstance(content, str):
+            messages.append((role, content))
+
+    messages.append(("user", question))
+
     try:
         result = agent.invoke(
-            {
-                "messages": [
-                    system_message,
-                    ("user", question),
-                ]
-            },
+            {"messages": messages},
             config={"recursion_limit": 14},
         )
     except GraphRecursionError:

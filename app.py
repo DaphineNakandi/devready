@@ -4,6 +4,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from core.agent import ask_devready, create_devready_agent
 from core.architecture_analyzer import build_architecture
 from core.code_analyzer import analyze_project_code
 from core.code_extractor import extract_project_code
@@ -158,6 +159,8 @@ if uploaded_file is not None:
                     "project_profile",
                     "javascript_relationships",
                     "architecture",
+                    "devready_agent",
+                    "devready_chat_history",
                 ]:
                     st.session_state.pop(key, None)
 
@@ -211,6 +214,18 @@ if uploaded_file is not None:
                     project_name=Path(uploaded_file.name).stem,
                 )
                 st.session_state.project_profile = project_profile
+
+                # Create a repository-aware agent for this uploaded project.
+                st.session_state.devready_agent = create_devready_agent(
+                    project_root=project_path,
+                    project_id=st.session_state.project_id,
+                    code_chunks=code_chunks,
+                    architecture=architecture,
+                    entry_points=entry_points,
+                    project_profile=project_profile,
+                )
+
+                st.session_state.devready_chat_history = []
 
             st.success("Project successfully analyzed!")
 
@@ -669,6 +684,89 @@ if "analysis" in st.session_state:
                         chunk["source_code"],
                         language=chunk.get("language", "text"),
                     )
+
+    # --------------------------------------------------
+    # DEVREADY AI PROJECT ASSISTANT
+    # --------------------------------------------------
+
+    st.divider()
+    st.subheader("Chat with DevReady")
+
+    st.markdown(
+        "Ask questions about your uploaded project. "
+        "DevReady investigates your source code and uses repository "
+        "evidence to explain how your application works."
+    )
+
+    if "devready_agent" in st.session_state:
+        if "devready_chat_history" not in st.session_state:
+            st.session_state.devready_chat_history = []
+
+        if st.button(
+            "Clear conversation",
+            key="clear_devready_chat",
+        ):
+            st.session_state.devready_chat_history = []
+            st.rerun()
+
+        # Display previous messages.
+        for message in st.session_state.devready_chat_history:
+            with st.chat_message(message["role"]):
+                st.markdown(message["content"])
+
+        # Accept a new question.
+        prompt = st.chat_input(
+            "Ask DevReady about your code...",
+            key="devready_chat_input",
+        )
+
+        if prompt:
+            history = st.session_state.devready_chat_history
+
+            # Display and store the user's question.
+            with st.chat_message("user"):
+                st.markdown(prompt)
+
+            previous_history = history.copy()
+
+            history.append(
+                {
+                    "role": "user",
+                    "content": prompt,
+                }
+            )
+
+            # Investigate the question using the LangGraph agent.
+            with (
+                st.chat_message("assistant"),
+                st.spinner("Investigating your project..."),
+            ):
+                try:
+                    response = ask_devready(
+                        st.session_state.devready_agent,
+                        prompt,
+                        conversation_history=previous_history,
+                    )
+
+                    st.markdown(response)
+
+                    history.append(
+                        {
+                            "role": "assistant",
+                            "content": response,
+                        }
+                    )
+
+                except Exception as error:
+                    st.error(
+                        "DevReady could not complete the investigation. "
+                        "Please try again or narrow your question."
+                    )
+
+                    st.caption(f"Technical details: {error}")
+
+else:
+    st.info("Upload and analyze a project to start chatting with DevReady.")
 
     # --------------------------------------------------
     # VECTOR DATABASE AND CODE SEARCH
