@@ -1,4 +1,3 @@
-
 import ast
 import os
 from pathlib import Path
@@ -131,9 +130,7 @@ def analyze_dependencies(project_path):
                     package_parts = current_module.split(".")[:-1]
 
                     if node.level > 1:
-                        package_parts = package_parts[
-                            : -(node.level - 1)
-                        ]
+                        package_parts = package_parts[: -(node.level - 1)]
 
                     if module:
                         package_parts.extend(module.split("."))
@@ -156,12 +153,8 @@ def analyze_dependencies(project_path):
                 if target_file != file_path:
                     dependencies.append(
                         {
-                            "source": file_path.relative_to(
-                                project_path
-                            ).as_posix(),
-                            "target": target_file.relative_to(
-                                project_path
-                            ).as_posix(),
+                            "source": file_path.relative_to(project_path).as_posix(),
+                            "target": target_file.relative_to(project_path).as_posix(),
                             "import": imported_module,
                         }
                     )

@@ -1,4 +1,3 @@
-
 import ast
 import os
 from pathlib import Path
@@ -127,9 +126,7 @@ def analyze_entry_points(project_path):
             confidence = "High"
 
         if imports_streamlit(tree):
-            reasons.append(
-                "Imports Streamlit and may launch a user interface"
-            )
+            reasons.append("Imports Streamlit and may launch a user interface")
             entry_type = "Streamlit application"
             confidence = "High"
 
