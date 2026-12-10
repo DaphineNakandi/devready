@@ -27,8 +27,7 @@ def _retrieve_evidence(project_id, query, project_profile, limit=5):
                     "symbol": metadata.get("symbol_name"),
                     "type": metadata.get("symbol_type"),
                     "lines": (
-                        f"{metadata.get('start_line')}-"
-                        f"{metadata.get('end_line')}"
+                        f"{metadata.get('start_line')}-{metadata.get('end_line')}"
                     ),
                     "source": match.get("source_code", "")[:3500],
                 }
@@ -88,7 +87,9 @@ Do not fabricate a personal story. Use placeholders where user context is missin
 Keep the language natural and suitable for a student hackathon presentation.
 """
     response = get_llm().invoke(prompt)
-    return response.content if isinstance(response.content, str) else str(response.content)
+    return (
+        response.content if isinstance(response.content, str) else str(response.content)
+    )
 
 
 def generate_judge_question(project_profile, project_id, previous_questions=None):
@@ -120,7 +121,9 @@ Project evidence:
 Return only the question, without an answer or introductory text.
 """
     response = get_llm().invoke(prompt)
-    return response.content if isinstance(response.content, str) else str(response.content)
+    return (
+        response.content if isinstance(response.content, str) else str(response.content)
+    )
 
 
 def evaluate_judge_answer(project_profile, project_id, question, answer):
@@ -161,4 +164,6 @@ Do not reward confident wording when the evidence does not support it.
 Do not treat static source analysis as proof of runtime behaviour or real-world impact.
 """
     response = get_llm().invoke(prompt)
-    return response.content if isinstance(response.content, str) else str(response.content)
+    return (
+        response.content if isinstance(response.content, str) else str(response.content)
+    )

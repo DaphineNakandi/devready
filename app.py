@@ -225,7 +225,9 @@ def analyze_uploaded_project(uploaded_file):
 
     st.session_state.project_temp = temp_directory
     st.session_state.project_path = str(project_path)
-    st.session_state.project_id = hashlib.sha256(uploaded_file.getvalue()).hexdigest()[:32]
+    st.session_state.project_id = hashlib.sha256(uploaded_file.getvalue()).hexdigest()[
+        :32
+    ]
 
     dependencies = analyze_dependencies(project_path)
     analysis = analyze_repository(project_path)
@@ -886,7 +888,9 @@ def render_judge_defence():
                 st.warning("Write your answer before requesting feedback.")
             else:
                 try:
-                    with st.spinner("Comparing your answer with repository evidence..."):
+                    with st.spinner(
+                        "Comparing your answer with repository evidence..."
+                    ):
                         evaluation = evaluate_judge_answer(
                             st.session_state.project_profile,
                             st.session_state.project_id,

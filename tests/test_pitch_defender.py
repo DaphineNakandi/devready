@@ -22,7 +22,10 @@ def test_pitch_retrieval_combines_profile_and_code_evidence(monkeypatch):
     )
 
     profile = {
-        "evidence_summary": {"confirmed_facts": ["One Python file"], "unknowns": ["Impact"]},
+        "evidence_summary": {
+            "confirmed_facts": ["One Python file"],
+            "unknowns": ["Impact"],
+        },
         "code_evidence": [{"symbol": "checkout"}],
     }
 
