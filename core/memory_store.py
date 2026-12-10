@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -6,10 +7,13 @@ DATABASE_PATH = Path("devready_memory.sqlite3")
 MAX_MESSAGE_LENGTH = 20_000
 
 
+@contextmanager
 def _connect():
-    """Open the local conversation-memory database."""
+    """Open and safely close the local conversation-memory database."""
     connection = sqlite3.connect(DATABASE_PATH, timeout=10)
-    connection.execute(
+
+    try:
+        connection.execute(
         """
         CREATE TABLE IF NOT EXISTS messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -20,13 +24,15 @@ def _connect():
         )
         """
     )
-    connection.execute(
-        """
-        CREATE INDEX IF NOT EXISTS idx_messages_project_id
-        ON messages(project_id, id)
-        """
-    )
-    return connection
+        connection.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_messages_project_id
+            ON messages(project_id, id)
+            """
+        )
+        yield connection
+    finally:
+        connection.close()
 
 
 def save_message(project_id, role, content):
