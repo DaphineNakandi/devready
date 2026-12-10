@@ -374,7 +374,10 @@ def render_chat():
     history = st.session_state.devready_chat_history
 
     memory_count = count_project_messages(st.session_state.project_id)
-    st.caption(f"Project memory: {memory_count} saved messages")
+    st.caption(
+        f"Project memory: {memory_count} saved messages. "
+        "Recent conversation context is restored when you upload the same ZIP again."
+    )
 
     if st.button("Clear conversation and project memory", key="clear_devready_chat"):
         clear_project_memory(st.session_state.project_id)
@@ -391,7 +394,7 @@ def render_chat():
     )
 
     if prompt:
-        previous_history = history.copy()
+        previous_history = history[-20:].copy()
 
         history.append(
             {
