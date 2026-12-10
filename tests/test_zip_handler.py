@@ -35,7 +35,7 @@ def test_extract_project_keeps_safe_files_and_skips_secrets_and_traversal():
         assert (project_path / "project" / "app.py").read_text() == "print('hello')"
         assert not (project_path / "project" / ".env").exists()
         assert not (project_path / "project" / ".env.local").exists()
-        assert not (temporary_directory.name and project_path.parent / "outside.py").exists()
+        assert not (project_path.parent / "outside.py").exists()
         assert not (project_path / "project" / "node_modules").exists()
     finally:
         temporary_directory.cleanup()
