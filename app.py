@@ -35,6 +35,74 @@ st.set_page_config(
     layout="wide",
 )
 
+st.markdown(
+    """
+    <style>
+    :root {
+        --devready-bg: #151513;
+        --devready-panel: #201f1c;
+        --devready-border: #393630;
+        --devready-text: #eee9df;
+        --devready-muted: #aaa398;
+        --devready-accent: #c8754d;
+    }
+    .stApp { background: var(--devready-bg); }
+    .block-container {
+        max-width: 1380px;
+        padding-top: 1.7rem;
+        padding-bottom: 3rem;
+    }
+    h1, h2, h3 { letter-spacing: -0.035em; }
+    h1 { color: var(--devready-text); }
+    [data-testid="stMetric"] {
+        background: var(--devready-panel);
+        border: 1px solid var(--devready-border);
+        border-radius: 12px;
+        padding: 14px 16px;
+    }
+    [data-testid="stMetricLabel"] { color: var(--devready-muted); }
+    [data-testid="stMetricValue"] { color: var(--devready-text); }
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        border-color: var(--devready-border);
+        border-radius: 12px;
+    }
+    div.stButton > button {
+        border-radius: 9px;
+        border-color: var(--devready-border);
+        min-height: 2.55rem;
+        transition: border-color 120ms ease, background 120ms ease;
+    }
+    div.stButton > button[kind="primary"] {
+        background: var(--devready-accent);
+        border-color: var(--devready-accent);
+        color: #171411;
+        font-weight: 650;
+    }
+    div.stButton > button:hover { border-color: var(--devready-accent); }
+    [data-testid="stExpander"] {
+        border-color: var(--devready-border);
+        border-radius: 10px;
+    }
+    [data-testid="stCaptionContainer"] p { color: var(--devready-muted); }
+    div[role="radiogroup"] { gap: 0.45rem; flex-wrap: wrap; }
+    div[role="radiogroup"] label {
+        background: var(--devready-panel);
+        border: 1px solid var(--devready-border);
+        border-radius: 9px;
+        padding: 0.45rem 0.8rem;
+    }
+    div[role="radiogroup"] label:has(input:checked) {
+        border-color: var(--devready-accent);
+        background: #30251f;
+    }
+    @media (max-width: 800px) {
+        .block-container { padding-left: 1rem; padding-right: 1rem; }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 
 # --------------------------------------------------
 # HELPERS
@@ -298,70 +366,92 @@ def analyze_uploaded_project(uploaded_file):
 
 
 def render_overview():
-    """Show a beginner-friendly summary of the uploaded repository."""
+    """Show a concise, beginner-friendly project snapshot."""
 
     analysis = st.session_state.analysis
     profile = st.session_state.project_profile
     statistics = profile["statistics"]
+    evidence = profile["evidence_summary"]
 
-    st.subheader(profile["project_name"])
-
-    st.write(
-        "DevReady has inspected your repository. "
-        "This overview summarises what it could identify from your files."
-    )
-
-    col1, col2, col3, col4 = st.columns(4)
-    col1.metric("Files", analysis["total_files"])
-    col2.metric("Languages", statistics["language_count"])
-    col3.metric("Dependencies", statistics["dependency_count"])
-    col4.metric("Code symbols", statistics["code_symbol_count"])
-
-    st.divider()
-    st.markdown("### What did DevReady find?")
-
-    for fact in profile["evidence_summary"]["confirmed_facts"]:
-        st.write(f"- {fact}")
-
-    st.divider()
-    st.markdown("### Where should you start?")
-
-    entry_points = st.session_state.entry_points
-
-    if entry_points:
-        for entry in entry_points[:5]:
-            with st.expander(entry["file"]):
-                st.write(f"**Type:** {entry['type']}")
-                st.write(f"**Confidence:** {entry['confidence']}")
-                st.write("**Why it was identified:**")
-
-                for reason in entry["reasons"]:
-                    st.write(f"- {reason}")
-    else:
-        st.info(
-            "DevReady could not identify likely application entry points "
-            "from the supported patterns."
-        )
-
-    st.divider()
-    st.markdown("### What has not been verified?")
-
+    st.subheader("Project snapshot")
     st.caption(
-        "Static repository analysis can identify code and relationships, "
-        "but it cannot prove that the application works correctly at runtime."
+        "A quick view of what DevReady discovered. Explore the codebase "
+        "for the detailed evidence behind these findings."
     )
 
-    for unknown in profile["evidence_summary"]["unknowns"]:
-        st.write(f"- {unknown}")
+    metrics = st.columns(4)
+    metric_items = [
+        ("Files", analysis["total_files"]),
+        ("Languages", statistics["language_count"]),
+        ("Dependencies", statistics["dependency_count"]),
+        ("Code symbols", statistics["code_symbol_count"]),
+    ]
+    for column, (label, value) in zip(metrics, metric_items):
+        with column:
+            st.metric(label, value)
 
     st.divider()
-    st.markdown("### Start exploring")
+    left, middle, right = st.columns([1.15, 1, 1])
 
-    st.write(
-        "Go to **Ask DevReady** to ask questions about how your project works. "
-        "You can also inspect the underlying evidence in **Technical details**."
-    )
+    with left:
+        with st.container(border=True):
+            st.markdown("**What was discovered**")
+            st.caption("Facts identified from the uploaded repository.")
+            facts = evidence["confirmed_facts"]
+            if facts:
+                for fact in facts[:4]:
+                    st.markdown(f"- {fact}")
+                if len(facts) > 4:
+                    with st.expander(f"See all {len(facts)} findings"):
+                        for fact in facts[4:]:
+                            st.markdown(f"- {fact}")
+            else:
+                st.info("No confirmed project facts were extracted.")
 
+    with middle:
+        with st.container(border=True):
+            st.markdown("**Where to start**")
+            st.caption("Likely application entry points.")
+            entry_points = st.session_state.entry_points
+            if entry_points:
+                for entry in entry_points[:3]:
+                    st.markdown(f"**{entry['file']}**")
+                    st.caption(f"{entry['type']} · {entry['confidence']} confidence")
+                if len(entry_points) > 3:
+                    with st.expander(f"See {len(entry_points) - 3} more"):
+                        for entry in entry_points[3:]:
+                            st.write(f"- {entry['file']} ({entry['type']})")
+            else:
+                st.info("No likely entry points were identified.")
+
+    with right:
+        with st.container(border=True):
+            st.markdown("**What to keep in mind**")
+            st.caption("Things static analysis cannot prove.")
+            unknowns = evidence["unknowns"]
+            if unknowns:
+                for unknown in unknowns[:3]:
+                    st.markdown(f"- {unknown}")
+                if len(unknowns) > 3:
+                    with st.expander(f"See all {len(unknowns)} limitations"):
+                        for unknown in unknowns[3:]:
+                            st.markdown(f"- {unknown}")
+            else:
+                st.success("No additional limitations were recorded.")
+
+    st.divider()
+    st.markdown("### What would you like to do next?")
+    next_cols = st.columns(3)
+    actions = [
+        ("Ask about the code", "Ask DevReady"),
+        ("Prepare a project pitch", "Build my pitch"),
+        ("Practise reviewer questions", "Defend my project"),
+    ]
+    for column, (label, section) in zip(next_cols, actions):
+        with column:
+            if st.button(label, use_container_width=True):
+                st.session_state.workspace_section = section
+                st.rerun()
 
 def render_chat():
     """Display the repository-aware DevReady conversation."""
@@ -433,7 +523,7 @@ def render_technical_details():
     profile = st.session_state.project_profile
     architecture = st.session_state.architecture
 
-    st.subheader("Technical details")
+    st.subheader("Codebase explorer")
 
     st.write(
         "Explore the evidence extracted from your repository. "
@@ -967,37 +1057,55 @@ def render_agent_tool_settings():
 
 st.title("DevReady")
 st.caption("Understand your code. Own your decisions. Defend your work.")
-
 st.markdown(
-    "Your repository-aware technical mentor for understanding "
-    "and explaining the software you build."
+    "A project workspace that helps you explore your code, prepare your pitch "
+    "and practise defending your decisions."
 )
 
-with st.container(border=True):
-    st.markdown("### Start with your project")
-
-    uploaded_file = st.file_uploader(
-        "Upload a project ZIP file",
-        type=["zip"],
-        help="Upload the source-code repository you want DevReady to inspect.",
-    )
-    st.caption(
-        "When you use the AI agent, pitch builder or judge practice, relevant "
-        "project evidence and your prompts are sent to the configured model provider."
-    )
-
-    if uploaded_file is not None:
-        if st.button("Analyze project", type="primary"):
+if "analysis" not in st.session_state:
+    with st.container(border=True):
+        st.markdown("### Start with your project")
+        st.write(
+            "Upload a ZIP of your source-code repository. DevReady will map "
+            "the project and prepare it for investigation."
+        )
+        uploaded_file = st.file_uploader(
+            "Project ZIP file",
+            type=["zip"],
+            help="Upload the source-code repository you want DevReady to inspect.",
+            key="initial_project_upload",
+        )
+        st.caption(
+            "When you use AI features, relevant project evidence and your prompts "
+            "are sent to the configured model provider."
+        )
+        if uploaded_file is not None and st.button(
+            "Analyze project", type="primary", use_container_width=True
+        ):
             try:
                 with st.spinner(
-                    "Inspecting files, identifying relationships "
-                    "and preparing your project guide..."
+                    "Mapping files, analysing code and preparing your workspace..."
                 ):
                     analyze_uploaded_project(uploaded_file)
-
-                st.success("Your project has been analyzed.")
+                st.success("Your project workspace is ready.")
                 st.rerun()
-
+            except Exception as error:
+                st.error(f"Could not analyze the project: {error}")
+else:
+    with st.expander("Upload a different project"):
+        replacement_file = st.file_uploader(
+            "Choose another project ZIP",
+            type=["zip"],
+            key="replacement_project_upload",
+        )
+        if replacement_file is not None and st.button(
+            "Analyze new project", type="primary"
+        ):
+            try:
+                with st.spinner("Preparing the new project workspace..."):
+                    analyze_uploaded_project(replacement_file)
+                st.success("The new project workspace is ready.")
+                st.rerun()
             except Exception as error:
                 st.error(f"Could not analyze the project: {error}")
 
@@ -1017,23 +1125,24 @@ else:
 
     st.divider()
 
-    st.markdown(f"### Workspace: {project_name}")
-
-    render_agent_tool_settings()
+    st.markdown(f"### {project_name}")
+    st.caption("Your project workspace")
 
     selected_section = st.radio(
-        "Choose a workspace section",
+        "Workspace",
         [
             "Overview",
             "Ask DevReady",
             "Build my pitch",
             "Defend my project",
-            "Technical details",
+            "Codebase explorer",
         ],
         horizontal=True,
         label_visibility="collapsed",
         key="workspace_section",
     )
+
+    render_agent_tool_settings()
 
     st.divider()
 
@@ -1049,5 +1158,5 @@ else:
     elif selected_section == "Defend my project":
         render_judge_defence()
 
-    elif selected_section == "Technical details":
+    elif selected_section == "Codebase explorer":
         render_technical_details()
