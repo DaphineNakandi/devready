@@ -783,6 +783,10 @@ def render_technical_details():
             continue
         if path.name.lower().startswith(".env"):
             continue
+        if path.name.lower() in {
+            "credentials.json", "secrets.json", "id_rsa", "id_ed25519"
+        } or path.suffix.lower() in {".pem", ".key"}:
+            continue
         if path.suffix.lower() in {".pyc", ".pyo", ".sqlite", ".sqlite3", ".bin"}:
             continue
         file_paths.append(relative.as_posix())
@@ -816,9 +820,10 @@ def render_technical_details():
                 if str(Path(item).parent) != "."
             }
         )
-        with st.expander("Folders"):
+        with st.expander("Browse file tree"):
+            st.code("\n".join(analysis["file_tree"]), language="text")
             for folder in folder_names:
-                st.write(f"📁 {folder}")
+                st.caption(f"📁 {folder}")
 
     with source_col:
         st.markdown(f"**{selected_file}**")
@@ -990,7 +995,7 @@ def render_technical_details():
                                 f"{item['start_line']}-{item['end_line']}"
                             )
                     st.markdown("**Imports**")
-                    st.code("\\n".join(file_info["imports"]), language="javascript")
+                    st.code("\n".join(file_info["imports"]), language="javascript")
                     st.markdown("**Function calls**")
                     st.write(file_info["function_calls"] or "None detected")
 
@@ -1210,9 +1215,9 @@ def render_agent_tool_settings():
 WORKSPACES = [
     "Overview",
     "Ask DevReady",
-    "Build my pitch",
-    "Defend my project",
-    "Codebase explorer",
+    "Build My Pitch",
+    "Defend My Project",
+    "Codebase Explorer",
 ]
 
 with st.sidebar:
@@ -1327,9 +1332,9 @@ else:
         render_overview()
     elif selected_section == "Ask DevReady":
         render_chat()
-    elif selected_section == "Build my pitch":
+    elif selected_section == "Build My Pitch":
         render_pitch_builder()
-    elif selected_section == "Defend my project":
+    elif selected_section == "Defend My Project":
         render_judge_defence()
-    elif selected_section == "Codebase explorer":
+    elif selected_section == "Codebase Explorer":
         render_technical_details()
