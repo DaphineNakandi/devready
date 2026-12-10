@@ -15,6 +15,9 @@ from core.language_detector import detect_languages
 from core.memory_store import (
     clear_project_memory,
     count_project_messages,
+    create_conversation,
+    delete_conversation,
+    list_conversations,
     load_recent_messages,
     save_message,
 )
@@ -31,77 +34,158 @@ from core.zip_handler import extract_project
 
 st.set_page_config(
     page_title="DevReady",
-    page_icon="🧠",
+    page_icon="🧭",
     layout="wide",
+    initial_sidebar_state="expanded",
+    menu_items={
+        "About": (
+            "DevReady — an AI technical interview and "
+            "codebase due diligence workspace."
+        )
+    },
 )
 
 st.markdown(
     """
     <style>
     :root {
-        --devready-bg: #151513;
-        --devready-panel: #201f1c;
-        --devready-border: #393630;
-        --devready-text: #eee9df;
-        --devready-muted: #aaa398;
-        --devready-accent: #c8754d;
+        --bg: #151513;
+        --sidebar: #191916;
+        --panel: #201f1c;
+        --panel-hover: #292722;
+        --border: #393630;
+        --border-soft: #302e29;
+        --text: #eee9df;
+        --muted: #aaa398;
+        --accent: #c8754d;
+        --accent-hover: #d88a63;
     }
-    .stApp { background: var(--devready-bg); }
+
+    .stApp,
+    [data-testid="stAppViewContainer"],
+    [data-testid="stMain"] {
+        background: var(--bg);
+        color: var(--text);
+    }
+
     .block-container {
-        max-width: 1380px;
-        padding-top: 1.7rem;
-        padding-bottom: 3rem;
+        max-width: 1500px;
+        padding: 2rem 2.4rem 2.5rem;
     }
-    h1, h2, h3 { letter-spacing: -0.035em; }
-    h1 { color: var(--devready-text); }
+
+    section[data-testid="stSidebar"] {
+        background: var(--sidebar);
+        border-right: 1px solid var(--border);
+    }
+
+    section[data-testid="stSidebar"] > div {
+        padding: 1.4rem 1rem;
+    }
+
+    section[data-testid="stSidebar"] [data-testid="stRadio"] {
+        gap: 0.3rem;
+    }
+
+    section[data-testid="stSidebar"] [data-testid="stRadio"] label {
+        padding: 0.55rem 0.7rem;
+        border-radius: 7px;
+    }
+
+    section[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
+        background: var(--panel-hover);
+    }
+
+    h1, h2, h3 {
+        color: var(--text);
+        letter-spacing: -0.025em;
+    }
+
+    [data-testid="stCaptionContainer"] p,
+    .stCaption {
+        color: var(--muted);
+    }
+
     [data-testid="stMetric"] {
-        background: var(--devready-panel);
-        border: 1px solid var(--devready-border);
-        border-radius: 12px;
-        padding: 14px 16px;
+        background: var(--panel);
+        border: 1px solid var(--border-soft);
+        border-radius: 8px;
+        padding: 0.8rem 1rem;
     }
-    [data-testid="stMetricLabel"] { color: var(--devready-muted); }
-    [data-testid="stMetricValue"] { color: var(--devready-text); }
-    div[data-testid="stVerticalBlockBorderWrapper"] {
-        border-color: var(--devready-border);
-        border-radius: 12px;
+
+    [data-testid="stMetricLabel"] { color: var(--muted); }
+    [data-testid="stMetricValue"] { color: var(--text); }
+
+    [data-testid="stVerticalBlockBorderWrapper"],
+    [data-testid="stExpander"] {
+        border-color: var(--border-soft);
+        border-radius: 8px;
     }
-    div.stButton > button {
-        border-radius: 9px;
-        border-color: var(--devready-border);
-        min-height: 2.55rem;
+
+    [data-testid="stExpander"] {
+        background: var(--panel);
+    }
+
+    .stTextInput input,
+    .stTextArea textarea,
+    [data-baseweb="select"] > div {
+        background: var(--panel);
+        color: var(--text);
+        border-color: var(--border);
+        border-radius: 7px;
+    }
+
+    div.stButton > button,
+    div.stDownloadButton > button {
+        min-height: 2.45rem;
+        border-radius: 7px;
+        border: 1px solid var(--border);
+        background: var(--panel);
+        color: var(--text);
         transition: border-color 120ms ease, background 120ms ease;
     }
+
+    div.stButton > button:hover,
+    div.stDownloadButton > button:hover {
+        border-color: var(--accent);
+        color: var(--accent-hover);
+    }
+
     div.stButton > button[kind="primary"] {
-        background: var(--devready-accent);
-        border-color: var(--devready-accent);
+        background: var(--accent);
+        border-color: var(--accent);
         color: #171411;
         font-weight: 650;
     }
-    div.stButton > button:hover { border-color: var(--devready-accent); }
-    [data-testid="stExpander"] {
-        border-color: var(--devready-border);
-        border-radius: 10px;
+
+    [data-testid="stChatMessage"] {
+        background: var(--panel);
+        border: 1px solid var(--border-soft);
+        border-radius: 8px;
+        padding: 0.9rem 1rem;
     }
-    [data-testid="stCaptionContainer"] p { color: var(--devready-muted); }
-    div[role="radiogroup"] { gap: 0.45rem; flex-wrap: wrap; }
-    div[role="radiogroup"] label {
-        background: var(--devready-panel);
-        border: 1px solid var(--devready-border);
-        border-radius: 9px;
-        padding: 0.45rem 0.8rem;
+
+    [data-testid="stChatInput"] {
+        border-color: var(--border);
     }
-    div[role="radiogroup"] label:has(input:checked) {
-        border-color: var(--devready-accent);
-        background: #30251f;
-    }
+
+    hr { border-color: var(--border); }
+
+    [data-testid="stDecoration"] { display: none; }
+
     @media (max-width: 800px) {
-        .block-container { padding-left: 1rem; padding-right: 1rem; }
+        .block-container {
+            padding-left: 1rem;
+            padding-right: 1rem;
+        }
     }
     </style>
     """,
     unsafe_allow_html=True,
 )
+
+
+# --------------------------------------------------
+# HELPERS
 
 
 # --------------------------------------------------
@@ -358,10 +442,20 @@ def analyze_uploaded_project(uploaded_file):
         enabled_tools=st.session_state.enabled_agent_tools,
     )
 
+    conversations = list_conversations(st.session_state.project_id)
+    if not conversations:
+        conversation_id = create_conversation(st.session_state.project_id)
+    else:
+        conversation_id = conversations[0]["id"]
+
+    st.session_state.active_conversation_id = conversation_id
+    st.session_state.conversations = list_conversations(st.session_state.project_id)
     st.session_state.devready_chat_history = load_recent_messages(
         st.session_state.project_id,
         limit=40,
+        conversation_id=conversation_id,
     )
+    st.session_state.pitch_step = 1
     st.session_state.judge_history = []
 
 
@@ -454,555 +548,602 @@ def render_overview():
                 st.rerun()
 
 def render_chat():
-    """Display the repository-aware DevReady conversation."""
+    """Render conversation history beside the active evidence-led chat."""
+    project_id = st.session_state.project_id
+    conversations = list_conversations(project_id)
+    active_id = st.session_state.get("active_conversation_id")
 
-    st.subheader("Ask DevReady")
+    if not conversations:
+        active_id = create_conversation(project_id)
+        conversations = list_conversations(project_id)
+        st.session_state.active_conversation_id = active_id
 
-    st.write(
-        "Ask questions about your project. DevReady can inspect files, "
-        "look up symbols, trace recorded relationships and gather evidence "
-        "before explaining its findings."
-    )
+    if active_id not in {item["id"] for item in conversations}:
+        active_id = conversations[0]["id"]
+        st.session_state.active_conversation_id = active_id
 
-    history = st.session_state.devready_chat_history
+    left, right = st.columns([0.78, 2.2], gap="large")
 
-    if st.button("Clear conversation and project memory", key="clear_devready_chat"):
-        clear_project_memory(st.session_state.project_id)
-        st.session_state.devready_chat_history = []
-        st.rerun()
+    with left:
+        st.markdown("### Conversations")
+        if st.button("+ New chat", type="primary", use_container_width=True):
+            active_id = create_conversation(project_id)
+            st.session_state.active_conversation_id = active_id
+            st.session_state.devready_chat_history = []
+            st.rerun()
 
-    memory_caption = st.empty()
-    for message in history:
-        with st.chat_message(message["role"]):
-            st.markdown(message["content"])
-
-    prompt = st.chat_input(
-        "Ask about your project, code or architecture...",
-        key="devready_chat_input",
-    )
-
-    if prompt:
-        previous_history = history[-20:].copy()
-
-        history.append(
-            {
-                "role": "user",
-                "content": prompt,
-            }
-        )
-        save_message(st.session_state.project_id, "user", prompt)
-
-        with st.chat_message("user"):
-            st.markdown(prompt)
-
-        with st.chat_message("assistant"), st.spinner("Investigating your project..."):
-            try:
-                response = ask_devready(
-                    st.session_state.devready_agent,
-                    prompt,
-                    conversation_history=previous_history,
-                    tools_enabled=bool(st.session_state.enabled_agent_tools),
+        st.caption("This project's interview and investigation threads.")
+        for item in conversations:
+            title = item["title"] or "New conversation"
+            label = title[:32] + ("…" if len(title) > 32 else "")
+            if st.button(
+                label,
+                key=f"conversation_{item['id']}",
+                use_container_width=True,
+                type="secondary" if item["id"] != active_id else "primary",
+                help=f"{item['message_count']} messages",
+            ):
+                st.session_state.active_conversation_id = item["id"]
+                st.session_state.devready_chat_history = load_recent_messages(
+                    project_id, limit=40, conversation_id=item["id"]
                 )
-            except Exception as error:
-                st.error("I couldn't complete that investigation.")
-                st.caption(str(error))
-            else:
-                st.markdown(response)
-                history.append({"role": "assistant", "content": response})
-                save_message(st.session_state.project_id, "assistant", response)
+                st.rerun()
 
-    memory_count = count_project_messages(st.session_state.project_id)
-    memory_caption.caption(
-        f"SQLite project memory: {memory_count} saved messages. "
-        "Recent conversation context is restored when you upload the same ZIP again."
-    )
+        st.divider()
+        with st.popover("Delete this conversation", use_container_width=True):
+            st.warning("Only the selected conversation will be deleted.")
+            confirm_delete = st.checkbox(
+                "I understand this cannot be undone.",
+                key="confirm_delete_conversation",
+            )
+            if st.button(
+                "Delete conversation",
+                disabled=not confirm_delete,
+                use_container_width=True,
+            ):
+                delete_conversation(project_id, active_id)
+                remaining = list_conversations(project_id)
+                if remaining:
+                    next_id = remaining[0]["id"]
+                else:
+                    next_id = create_conversation(project_id)
+                st.session_state.active_conversation_id = next_id
+                st.session_state.devready_chat_history = load_recent_messages(
+                    project_id, limit=40, conversation_id=next_id
+                )
+                st.rerun()
+
+    with right:
+        header, settings = st.columns([5, 1])
+        with header:
+            st.markdown("### Ask DevReady")
+            st.caption(
+                "Investigate architecture, trace implementation details, "
+                "and ask questions grounded in your repository."
+            )
+        with settings:
+            with st.popover("⚙", help="Project memory settings", use_container_width=True):
+                st.markdown("**Project memory**")
+                st.caption(
+                    "This removes every saved conversation for this uploaded project. "
+                    "It does not delete the uploaded files."
+                )
+                confirm_memory = st.checkbox(
+                    "Clear all project conversations",
+                    key="confirm_clear_project_memory",
+                )
+                if st.button(
+                    "Clear project memory",
+                    disabled=not confirm_memory,
+                    use_container_width=True,
+                ):
+                    clear_project_memory(project_id)
+                    next_id = create_conversation(project_id)
+                    st.session_state.active_conversation_id = next_id
+                    st.session_state.devready_chat_history = []
+                    st.rerun()
+
+        history = load_recent_messages(
+            project_id, limit=40, conversation_id=active_id
+        )
+        st.session_state.devready_chat_history = history
+
+        with st.container(height=510, border=True):
+            if not history:
+                st.markdown("**Start with a question about your codebase.**")
+                st.caption(
+                    "Try asking how a request flows through the application, "
+                    "where a feature is implemented, or why a design decision was made."
+                )
+            for message in history:
+                with st.chat_message(message["role"]):
+                    st.markdown(message["content"])
+
+        prompt = st.chat_input(
+            "Ask about your architecture, implementation or design decisions…",
+            key=f"devready_chat_input_{active_id}",
+        )
+        if prompt:
+            previous_history = history[-20:].copy()
+            save_message(project_id, "user", prompt, conversation_id=active_id)
+            with st.spinner("Investigating repository evidence…"):
+                try:
+                    response = ask_devready(
+                        st.session_state.devready_agent,
+                        prompt,
+                        conversation_history=previous_history,
+                        tools_enabled=bool(st.session_state.enabled_agent_tools),
+                    )
+                except Exception as error:
+                    st.error("I couldn't complete that investigation.")
+                    st.caption(str(error))
+                else:
+                    save_message(
+                        project_id, "assistant", response, conversation_id=active_id
+                    )
+                    st.rerun()
+
+        st.caption(
+            f"{count_project_messages(project_id)} messages stored across "
+            f"{len(conversations)} project conversations."
+        )
 
 
 def render_technical_details():
-    """Keep the detailed repository evidence available without crowding the overview."""
-
+    """Show a split-pane source explorer with repository diagnostics below."""
     analysis = st.session_state.analysis
     profile = st.session_state.project_profile
     architecture = st.session_state.architecture
+    project_root = Path(st.session_state.project_path)
 
-    st.subheader("Codebase explorer")
-
-    st.write(
-        "Explore the evidence extracted from your repository. "
-        "These are static analysis results, not proof of runtime behaviour."
+    st.markdown("### Codebase explorer")
+    st.caption(
+        "Browse source files, inspect detected symbols and search indexed code. "
+        "Static relationships are evidence from source analysis, not runtime proof."
     )
 
-    with st.expander("Repository map — folders and files"):
-        st.write(
-            f"**{analysis['total_files']} files** across "
-            f"**{analysis['total_directories']} directories**."
+    search_col, build_col = st.columns([3, 1])
+    with search_col:
+        query = st.text_input(
+            "Search the codebase",
+            placeholder="e.g. Where is authentication checked?",
+            key="explorer_semantic_query",
+            label_visibility="collapsed",
         )
-        st.code("\n".join(analysis["file_tree"]), language="text")
+    with build_col:
+        if st.button(
+            "Build search index" if "index_count" not in st.session_state else "Refresh index",
+            use_container_width=True,
+        ):
+            try:
+                with st.spinner("Indexing extracted code…"):
+                    st.session_state.index_count = build_code_index(
+                        st.session_state.code_chunks,
+                        st.session_state.project_id,
+                    )
+                st.success(f"Indexed {st.session_state.index_count} code sections.")
+            except Exception as error:
+                st.error(f"Could not build the code index: {error}")
 
-    with st.expander("Language support — detected vs analysed"):
-        for item in st.session_state.languages:
-            st.markdown(f"**{item['language']} — {item['file_count']} files**")
+    if query.strip():
+        if "index_count" not in st.session_state:
+            st.info("Build the search index once to enable semantic and keyword search.")
+        elif st.button("Search code", type="primary"):
+            try:
+                with st.spinner("Searching source evidence…"):
+                    st.session_state.explorer_search_results = search_code(
+                        query,
+                        project_id=st.session_state.project_id,
+                        top_k=6,
+                    )
+                st.session_state.explorer_search_question = query
+            except Exception as error:
+                st.error(f"Search failed: {error}")
 
-            if item["analyzer_available"]:
-                st.caption("A code analyzer is available for this language.")
-            else:
-                st.caption(
-                    "The language was detected, but a dedicated code analyzer "
-                    "is not currently available."
-                )
-
-            for file_path in item["files"]:
-                st.write(f"- `{file_path}`")
-
-    with st.expander("External packages — libraries used"):
-        if analysis["dependencies"]:
-            for dependency in analysis["dependencies"]:
-                st.write(f"- {dependency}")
-        else:
-            st.info("No dependencies were detected in supported configuration files.")
-
-    with st.expander("Python imports — file-to-file dependencies"):
-        dependencies = st.session_state.dependencies
-
-        if dependencies:
-            for dependency in dependencies:
-                st.write(f"**{dependency['source']}** → **{dependency['target']}**")
-                st.caption(f"Imported as: {dependency['import']}")
-
-            st.markdown("**Python import map**")
-            graph = build_dependency_graph(
-                dependencies,
-                analysis["python_files"],
-            )
-            st.graphviz_chart(graph, use_container_width=True)
-        else:
-            st.info("No internal Python import relationships were detected.")
-
-    with st.expander("Architecture map — module relationships"):
-        if architecture:
-            statistics = architecture["statistics"]
-
-            col1, col2, col3 = st.columns(3)
-            col1.metric("Graph nodes", statistics["total_nodes"])
-            col2.metric("Resolved imports", statistics["resolved_imports"])
-            col3.metric("Unresolved imports", statistics["unresolved_imports"])
-
-            import_edges = [
-                edge
-                for edge in architecture["edges"]
-                if edge["relationship"] == "imports" and edge["target"] is not None
-            ]
-
-            st.markdown("**Resolved file relationships**")
-
-            if import_edges:
-                for edge in import_edges:
-                    source = edge["source"].removeprefix("file:")
-                    target = edge["target"].removeprefix("file:")
-                    st.write(f"**{source}** → **{target}**")
-
-                    evidence = edge.get("evidence", {})
-                    details = []
-
-                    if evidence.get("line") is not None:
-                        details.append(f"Line {evidence['line']}")
-
-                    if evidence.get("statement"):
-                        details.append(evidence["statement"])
-
-                    if details:
-                        st.caption(" · ".join(details))
-            else:
-                st.info("No resolved file-to-file imports were found.")
-
-            unresolved = [
-                edge
-                for edge in architecture["edges"]
-                if edge["relationship"] == "imports" and edge["target"] is None
-            ]
-
-            with st.expander(f"Unresolved relationships ({len(unresolved)})"):
-                if unresolved:
-                    for edge in unresolved:
-                        source = edge["source"].removeprefix("file:")
-                        evidence = edge.get("evidence", {})
-
-                        st.warning(f"Unresolved relationship in {source}")
-
-                        if evidence.get("statement"):
-                            st.code(evidence["statement"])
-
-                        if evidence.get("line") is not None:
-                            st.caption(f"Line {evidence['line']}")
-                else:
-                    st.success("No unresolved relationships.")
-
-            st.divider()
-            st.markdown("**Code flow — detected function and method calls**")
-
-            call_col1, call_col2, call_col3 = st.columns(3)
-
-            call_col1.metric(
-                "Detected calls",
-                statistics.get("total_calls", 0),
-            )
-            call_col2.metric(
-                "Resolved calls",
-                statistics.get("resolved_calls", 0),
-            )
-            call_col3.metric(
-                "Ambiguous calls",
-                statistics.get("ambiguous_calls", 0),
-            )
-
-            call_graph = build_call_graph(architecture)
-
-            if call_graph:
-                st.graphviz_chart(
-                    call_graph,
-                    use_container_width=True,
-                )
-
-                st.caption(
-                    "Solid orange edges represent statically matched calls. "
-                    "Dashed amber edges represent ambiguous matches. "
-                    "These relationships are inferred from source code, "
-                    "not observed at runtime."
-                )
-            else:
-                st.info(
-                    "No calls between extracted functions methods or module-level "
-                    "code could be connected to local definitions."
-                )
-
-        else:
-            st.info("Architecture analysis is not available.")
-
-    with st.expander("JavaScript analysis — symbols and imports"):
-        javascript_results = st.session_state.javascript_results
-
-        if javascript_results:
-            for file_info in javascript_results:
-                with st.expander(file_info["file_path"]):
-                    st.write(
-                        "**Syntax errors:**",
-                        "Detected"
-                        if file_info["has_syntax_errors"]
-                        else "None detected",
+    if st.session_state.get("explorer_search_results") is not None:
+        with st.expander(
+            f"Search results for: {st.session_state.get('explorer_search_question', '')}",
+            expanded=True,
+        ):
+            matches = st.session_state.explorer_search_results
+            if not matches:
+                st.info("No sufficiently relevant code sections were found.")
+            for index, match in enumerate(matches, start=1):
+                metadata = match.get("metadata", {})
+                with st.expander(
+                    f"{index}. {metadata.get('symbol_name', 'Code')} · "
+                    f"{metadata.get('file_path', 'Unknown file')}"
+                ):
+                    st.caption(
+                        f"{metadata.get('symbol_type', 'code')} · "
+                        f"Lines {metadata.get('start_line', '?')}-"
+                        f"{metadata.get('end_line', '?')}"
+                    )
+                    st.code(
+                        match.get("source_code", ""),
+                        language=metadata.get("language", "text"),
                     )
 
-                    for section, key in [
+    ignored = {
+        ".git", ".venv", "venv", "venv312", "__pycache__",
+        ".pytest_cache", ".ruff_cache", "node_modules",
+        "devready_chroma", "chroma_db", "dist", "build",
+    }
+    file_paths = []
+    for path in project_root.rglob("*"):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(project_root)
+        if any(part in ignored for part in relative.parts):
+            continue
+        if path.name.lower().startswith(".env"):
+            continue
+        if path.suffix.lower() in {".pyc", ".pyo", ".sqlite", ".sqlite3", ".bin"}:
+            continue
+        file_paths.append(relative.as_posix())
+    file_paths.sort()
+
+    if not file_paths:
+        st.info("No browsable source files were found.")
+        return
+
+    selected_default = st.session_state.get("explorer_selected_file")
+    if selected_default not in file_paths:
+        selected_default = file_paths[0]
+
+    file_col, source_col = st.columns([0.9, 2.1], gap="large")
+    with file_col:
+        st.markdown("**Repository files**")
+        st.caption(f"{len(file_paths)} files")
+        selected_file = st.selectbox(
+            "Select a file",
+            file_paths,
+            index=file_paths.index(selected_default),
+            key="explorer_file_picker",
+            label_visibility="collapsed",
+        )
+        st.session_state.explorer_selected_file = selected_file
+
+        folder_names = sorted(
+            {
+                str(Path(item).parent)
+                for item in file_paths
+                if str(Path(item).parent) != "."
+            }
+        )
+        with st.expander("Folders"):
+            for folder in folder_names:
+                st.write(f"📁 {folder}")
+
+    with source_col:
+        st.markdown(f"**{selected_file}**")
+        source_path = (project_root / selected_file).resolve()
+        try:
+            source_path.relative_to(project_root.resolve())
+            source = source_path.read_text(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            source = "This file could not be read safely."
+
+        suffix_languages = {
+            ".py": "python", ".js": "javascript", ".jsx": "javascript",
+            ".ts": "typescript", ".tsx": "typescript", ".json": "json",
+            ".html": "html", ".css": "css", ".sql": "sql",
+            ".toml": "toml", ".yaml": "yaml", ".yml": "yaml",
+            ".md": "markdown", ".sh": "bash",
+        }
+        st.code(
+            source,
+            language=suffix_languages.get(Path(selected_file).suffix.lower(), "text"),
+            line_numbers=True,
+        )
+
+        symbols = [
+            chunk for chunk in st.session_state.code_chunks
+            if chunk.get("file_path", "").replace("\\", "/") == selected_file
+        ]
+        st.markdown("**Detected symbols**")
+        if symbols:
+            for symbol in symbols:
+                with st.expander(
+                    f"{symbol.get('symbol_type', 'symbol').title()} · "
+                    f"{symbol.get('symbol_name', 'unnamed')} "
+                    f"(lines {symbol.get('start_line', '?')}-"
+                    f"{symbol.get('end_line', '?')})"
+                ):
+                    if symbol.get("methods"):
+                        st.caption("Methods: " + ", ".join(symbol["methods"]))
+                    st.code(
+                        symbol.get("source_code", ""),
+                        language=symbol.get("language", "text"),
+                    )
+        else:
+            st.caption("No supported function, class or module chunks were extracted for this file.")
+
+    with st.expander("Repository diagnostics and evidence"):
+        st.metric("Files", analysis["total_files"])
+        st.metric("Directories", analysis["total_directories"])
+
+        tabs = st.tabs([
+            "Languages",
+            "Dependencies",
+            "Architecture",
+            "Evidence profile",
+            "Python analysis",
+            "JavaScript analysis",
+        ])
+
+        with tabs[0]:
+            for item in st.session_state.languages:
+                st.markdown(
+                    f"**{item['language']} · {item['file_count']} files**"
+                )
+                st.caption(
+                    "Analyzer available" if item["analyzer_available"]
+                    else "Detected only; dedicated analyzer unavailable"
+                )
+                with st.expander(f"Files ({item['file_count']})"):
+                    for file_path in item["files"]:
+                        st.write(f"- {file_path}")
+
+        with tabs[1]:
+            st.markdown("**External packages**")
+            if analysis["dependencies"]:
+                st.write(analysis["dependencies"])
+            else:
+                st.caption("No dependencies detected in supported configuration files.")
+            st.divider()
+            st.markdown("**Internal Python imports**")
+            dependencies = st.session_state.dependencies
+            if dependencies:
+                for dependency in dependencies:
+                    st.write(
+                        f"{dependency['source']} → {dependency['target']} "
+                        f"({dependency['import']})"
+                    )
+                st.graphviz_chart(
+                    build_dependency_graph(dependencies, analysis["python_files"]),
+                    use_container_width=True,
+                )
+            else:
+                st.caption("No internal Python import relationships detected.")
+
+        with tabs[2]:
+            if architecture:
+                statistics = architecture["statistics"]
+                metric_cols = st.columns(3)
+                metric_cols[0].metric("Graph nodes", statistics["total_nodes"])
+                metric_cols[1].metric("Resolved imports", statistics["resolved_imports"])
+                metric_cols[2].metric("Unresolved imports", statistics["unresolved_imports"])
+                call_graph = build_call_graph(architecture)
+                if call_graph:
+                    st.graphviz_chart(call_graph, use_container_width=True)
+                else:
+                    st.caption("No connected function or method calls were detected.")
+                st.caption(
+                    "Relationships are inferred from source code and do not establish "
+                    "runtime execution."
+                )
+            else:
+                st.info("Architecture analysis is unavailable.")
+
+        with tabs[3]:
+            st.markdown("**Confirmed facts**")
+            for fact in profile["evidence_summary"]["confirmed_facts"]:
+                st.write(f"- {fact}")
+            st.markdown("**Important code symbols**")
+            for item in profile["code_evidence"]:
+                st.write(
+                    f"{item['symbol']} · {item['type']} · {item['file']} "
+                    f"(lines {item['start_line']}-{item['end_line']})"
+                )
+            st.markdown("**What static analysis cannot establish**")
+            for unknown in profile["evidence_summary"]["unknowns"]:
+                st.write(f"- {unknown}")
+
+        with tabs[4]:
+            if st.button("Analyze Python code structure"):
+                with st.spinner("Analyzing Python source files…"):
+                    st.session_state.code_results = analyze_project_code(
+                        st.session_state.project_path
+                    )
+            for file_info in st.session_state.get("code_results", []):
+                with st.expander(file_info["file"]):
+                    st.write("**Imports**", file_info["imports"] or "None detected")
+                    st.write("**Classes**")
+                    for class_info in file_info["classes"]:
+                        st.write(f"- {class_info['name']}")
+                        for method in class_info["methods"]:
+                            st.caption(
+                                f"  {method['name']}() · Arguments: {method['arguments']}"
+                            )
+                    st.write("**Functions**")
+                    for function in file_info["functions"]:
+                        st.write(
+                            f"- {function['name']}() · Line {function['line']} · "
+                            f"Calls: {', '.join(function['calls']) or 'None detected'}"
+                        )
+
+        with tabs[5]:
+            javascript_results = st.session_state.javascript_results
+            if not javascript_results:
+                st.caption("No JavaScript or JSX files were found.")
+            for file_info in javascript_results:
+                with st.expander(file_info["file_path"]):
+                    st.caption(
+                        "Syntax errors detected" if file_info["has_syntax_errors"]
+                        else "No syntax errors detected by the analyzer"
+                    )
+                    for label, key in [
                         ("Classes", "classes"),
                         ("Functions", "functions"),
                         ("Methods", "methods"),
                     ]:
-                        st.markdown(f"**{section}**")
-
-                        if file_info[key]:
-                            for item in file_info[key]:
-                                st.write(
-                                    f"- `{item['name']}` "
-                                    f"(Lines {item['start_line']}-"
-                                    f"{item['end_line']})"
-                                )
-                        else:
-                            st.caption(f"No {section.lower()} detected.")
-
-                    st.markdown("**Imports**")
-                    st.code(
-                        "\n".join(file_info["imports"])
-                        if file_info["imports"]
-                        else "No imports detected.",
-                        language="javascript",
-                    )
-
-                    st.markdown("**Function calls**")
-                    st.write(
-                        file_info["function_calls"] or "No function calls detected."
-                    )
-        else:
-            st.info("No JavaScript or JSX files were found.")
-
-    with st.expander("Python analysis — classes, functions and imports"):
-        if st.button("Analyze Python code structure"):
-            with st.spinner("Analyzing Python source files..."):
-                st.session_state.code_results = analyze_project_code(
-                    st.session_state.project_path
-                )
-
-        code_results = st.session_state.get("code_results")
-
-        if code_results is not None:
-            for file_info in code_results:
-                with st.expander(file_info["file"]):
-                    st.markdown("**Imports**")
-                    st.write(file_info["imports"] or "No imports detected.")
-
-                    st.markdown("**Classes**")
-                    if file_info["classes"]:
-                        for class_info in file_info["classes"]:
-                            st.write(f"Class: `{class_info['name']}`")
-
-                            for method in class_info["methods"]:
-                                st.write(
-                                    f"- `{method['name']}()` "
-                                    f"Arguments: {method['arguments']}"
-                                )
-                    else:
-                        st.caption("No classes detected.")
-
-                    st.markdown("**Functions**")
-                    if file_info["functions"]:
-                        for function in file_info["functions"]:
+                        st.markdown(f"**{label}**")
+                        for item in file_info[key]:
                             st.write(
-                                f"- `{function['name']}()` "
-                                f"Arguments: {function['arguments']}"
+                                f"{item['name']} · Lines "
+                                f"{item['start_line']}-{item['end_line']}"
                             )
-                            st.caption(
-                                f"Line {function['line']} · "
-                                f"Calls: {', '.join(function['calls']) or 'None detected'}"
-                            )
-                    else:
-                        st.caption("No standalone functions detected.")
-
-    with st.expander("Indexed code sections — extracted source"):
-        code_chunks = st.session_state.code_chunks
-        st.metric("Extracted sections", len(code_chunks))
-
-        for chunk in code_chunks:
-            with st.expander(f"{chunk['file_path']} — {chunk['symbol_name']}"):
-                st.caption(
-                    f"Type: {chunk['symbol_type']} · "
-                    f"Lines: {chunk['start_line']}-{chunk['end_line']}"
-                )
-
-                if chunk.get("methods"):
-                    st.write("**Methods:**", ", ".join(chunk["methods"]))
-
-                st.code(
-                    chunk["source_code"],
-                    language=chunk.get("language", "text"),
-                )
-
-    with st.expander("Project evidence — confirmed facts and unknowns"):
-        st.markdown("**Confirmed facts**")
-
-        for fact in profile["evidence_summary"]["confirmed_facts"]:
-            st.write(f"- {fact}")
-
-        st.markdown("**Important code symbols**")
-
-        if profile["code_evidence"]:
-            for item in profile["code_evidence"]:
-                st.write(f"**{item['symbol']}** ({item['type']})")
-                st.caption(
-                    f"{item['file']} · Lines {item['start_line']}-{item['end_line']}"
-                )
-        else:
-            st.info("No supported code symbols were extracted.")
-
-        st.markdown("**What static analysis cannot establish**")
-
-        for unknown in profile["evidence_summary"]["unknowns"]:
-            st.write(f"- {unknown}")
-
-    with st.expander("Search code — semantic and keyword retrieval"):
-        st.write(
-            "Build a ChromaDB index to search extracted code using "
-            "semantic similarity and keyword matching."
-        )
-
-        if st.button("Build searchable code index", type="primary"):
-            try:
-                with st.spinner("Creating embeddings and storing code in ChromaDB..."):
-                    indexed_count = build_code_index(
-                        st.session_state.code_chunks,
-                        st.session_state.project_id,
-                    )
-
-                st.session_state.index_count = indexed_count
-                st.session_state.pop("search_results", None)
-
-                st.success(f"Indexed {indexed_count} code sections.")
-
-            except Exception as error:
-                st.error(f"Could not build the code index: {error}")
-
-        if "index_count" in st.session_state:
-            st.metric(
-                "Indexed code sections",
-                st.session_state.index_count,
-            )
-
-            question = st.text_input(
-                "Search your code",
-                placeholder="Where is prompt injection handled?",
-                key="semantic_search_question",
-            )
-
-            if st.button("Search code"):
-                if not question.strip():
-                    st.warning("Enter a search question first.")
-                else:
-                    try:
-                        with st.spinner("Searching your code..."):
-                            matches = search_code(
-                                question,
-                                project_id=st.session_state.project_id,
-                                top_k=5,
-                            )
-
-                        st.session_state.search_results = matches
-                        st.session_state.last_search_question = question
-
-                    except Exception as error:
-                        st.error(f"Search failed: {error}")
-
-        if "search_results" in st.session_state:
-            st.markdown("**Search results**")
-            st.caption(f"Question: {st.session_state.get('last_search_question', '')}")
-
-            matches = st.session_state.search_results
-
-            if matches:
-                for index, match in enumerate(matches, start=1):
-                    metadata = match["metadata"]
-
-                    with st.expander(
-                        f"{index}. {metadata['symbol_name']} — {metadata['file_path']}"
-                    ):
-                        st.caption(
-                            f"Type: {metadata['symbol_type']} · "
-                            f"Lines: {metadata['start_line']}-"
-                            f"{metadata['end_line']}"
-                        )
-
-                        distance = match.get("distance")
-                        if distance is not None:
-                            st.caption(f"Semantic distance: {distance:.4f}")
-
-                        st.code(
-                            match["source_code"],
-                            language=metadata.get("language", "text"),
-                        )
-            else:
-                st.info("No sufficiently relevant code sections were found.")
+                    st.markdown("**Imports**")
+                    st.code("\\n".join(file_info["imports"]), language="javascript")
+                    st.markdown("**Function calls**")
+                    st.write(file_info["function_calls"] or "None detected")
 
 
 def render_pitch_builder():
-    """Generate a pitch grounded in repository evidence and user-supplied context."""
-    st.subheader("Build my pitch")
-    st.write(
-        "Turn verified implementation details into a clear explanation of your project. "
-        "Prepare for a project review, demo, interview or hackathon presentation. "
-        "DevReady separates repository evidence from claims you still need to verify."
+    """Guide the user through a short, evidence-grounded pitch sequence."""
+    st.markdown("### Build my pitch")
+    st.caption(
+        "A short guided process to explain the project clearly without "
+        "inventing impact or implementation claims."
     )
 
-    with st.form("pitch_builder_form"):
-        problem = st.text_area(
-            "What problem are you trying to solve?",
-            placeholder="What challenge does your project address, and who experiences it?",
+    if "pitch_step" not in st.session_state:
+        st.session_state.pitch_step = 1
+
+    step = st.session_state.pitch_step
+    st.progress(0.5 if step == 1 else 1.0, text=f"Step {step} of 2")
+
+    if step == 1:
+        st.markdown("#### 1 · What are you solving?")
+        st.text_area(
+            "Describe the problem in a few sentences",
+            key="pitch_problem",
+            placeholder="What is difficult today, and why does it matter?",
+            height=120,
         )
-        audience = st.text_input(
-            "Who is the intended audience or beneficiary?",
-            placeholder="For example: students, developers, project reviewers or potential collaborators",
-        )
-        impact_evidence = st.text_area(
-            "What evidence of impact do you have?",
-            placeholder=(
-                "Share user feedback, pilot results, measured outcomes, "
-                "or explain what is still unverified."
-            ),
+        if st.button("Continue", type="primary"):
+            st.session_state.pitch_step = 2
+            st.rerun()
+
+    else:
+        st.markdown("#### 2 · Who needs to understand it?")
+        st.text_input(
+            "Who is your audience?",
+            key="pitch_audience",
+            placeholder="e.g. a technical interviewer, reviewer or project partner",
         )
         duration = st.selectbox(
-            "Pitch duration",
+            "How long should the explanation be?",
             ["60 seconds", "2 minutes", "3 minutes", "5 minutes"],
             index=2,
+            key="pitch_duration",
         )
-        submitted = st.form_submit_button("Build evidence-based pitch", type="primary")
-
-    if submitted:
-        try:
-            with st.spinner("Checking repository evidence and preparing your pitch..."):
-                st.session_state.pitch_result = generate_pitch(
-                    project_profile=st.session_state.project_profile,
-                    project_id=st.session_state.project_id,
-                    problem=problem,
-                    audience=audience,
-                    impact_evidence=impact_evidence,
-                    duration=duration,
-                )
-        except Exception as error:
-            st.error(f"Could not generate the pitch: {error}")
+        back_col, build_col = st.columns([1, 2])
+        with back_col:
+            if st.button("Back"):
+                st.session_state.pitch_step = 1
+                st.rerun()
+        with build_col:
+            if st.button("Build my pitch", type="primary", use_container_width=True):
+                try:
+                    with st.spinner("Checking repository evidence and preparing your pitch…"):
+                        st.session_state.pitch_result = generate_pitch(
+                            project_profile=st.session_state.project_profile,
+                            project_id=st.session_state.project_id,
+                            problem=st.session_state.get("pitch_problem", ""),
+                            audience=st.session_state.get("pitch_audience", ""),
+                            impact_evidence="",
+                            duration=duration,
+                        )
+                except Exception as error:
+                    st.error(f"Could not generate the pitch: {error}")
 
     if st.session_state.get("pitch_result"):
-        st.markdown("### Your pitch")
+        st.divider()
+        st.markdown("### Your evidence-based pitch")
         st.markdown(st.session_state.pitch_result)
 
 
 def render_judge_defence():
-    """Run a repository-grounded judge practice session."""
-    st.subheader("Defend my project")
-    st.write(
-        "Practise answering difficult reviewer questions. Your answers are "
-        "evaluated against the uploaded repository, not confidence or buzzwords."
+    """Present evidence-grounded defence practice as a technical interview."""
+    st.markdown("### Defend my project")
+    st.caption(
+        "DevReady takes the role of a demanding technical interviewer. "
+        "Answer clearly; your explanation will be checked against repository evidence."
     )
 
     if "judge_history" not in st.session_state:
         st.session_state.judge_history = []
 
-    if st.button("Generate a judge question", type="primary"):
-        st.session_state["judge_answer_input"] = ""
-        try:
-            previous = [item["question"] for item in st.session_state.judge_history]
-            with st.spinner("Finding a useful question from your project evidence..."):
-                question = generate_judge_question(
-                    st.session_state.project_profile,
-                    st.session_state.project_id,
-                    previous_questions=previous,
-                )
-            st.session_state.judge_question = question
-            st.session_state.judge_evaluation = None
-        except Exception as error:
-            st.error(f"Could not generate a judge question: {error}")
-
-    question = st.session_state.get("judge_question")
-    if question:
-        st.markdown("### Judge question")
-        st.info(question)
-        answer = st.text_area(
-            "Your answer",
-            key="judge_answer_input",
-            placeholder="Answer as if you were explaining this to a judge.",
+    if not st.session_state.get("judge_question"):
+        st.markdown("**Interview session**")
+        st.write(
+            "Start when you're ready. DevReady will choose a question based on "
+            "the implementation it found in your codebase."
         )
-
-        if st.button("Evaluate my answer"):
-            if not answer.strip():
-                st.warning("Write your answer before requesting feedback.")
-            else:
-                try:
-                    with st.spinner(
-                        "Comparing your answer with repository evidence..."
-                    ):
-                        evaluation = evaluate_judge_answer(
-                            st.session_state.project_profile,
-                            st.session_state.project_id,
-                            question,
-                            answer,
-                        )
-                    st.session_state.judge_evaluation = evaluation
-                    st.session_state.judge_history.append(
-                        {"question": question, "answer": answer}
+        if st.button("Start technical interview", type="primary"):
+            st.session_state["judge_answer_input"] = ""
+            try:
+                previous = [item["question"] for item in st.session_state.judge_history]
+                with st.spinner("Preparing a question from your repository evidence…"):
+                    st.session_state.judge_question = generate_judge_question(
+                        st.session_state.project_profile,
+                        st.session_state.project_id,
+                        previous_questions=previous,
                     )
-                except Exception as error:
-                    st.error(f"Could not evaluate your answer: {error}")
+                st.session_state.judge_evaluation = None
+                st.rerun()
+            except Exception as error:
+                st.error(f"Could not generate an interview question: {error}")
+        return
+
+    with st.chat_message("assistant"):
+        st.markdown("**DevReady · Technical interviewer**")
+        st.markdown(st.session_state.judge_question)
+
+    answer = st.text_area(
+        "Your answer",
+        key="judge_answer_input",
+        placeholder="Explain your reasoning as if speaking to a senior developer…",
+        height=150,
+    )
+    action_col, next_col = st.columns([2, 1])
+    with action_col:
+        evaluate = st.button("Evaluate my answer", type="primary", use_container_width=True)
+    with next_col:
+        next_question = st.button("Skip question", use_container_width=True)
+
+    if next_question:
+        st.session_state.judge_question = None
+        st.session_state.judge_evaluation = None
+        st.session_state["judge_answer_input"] = ""
+        st.rerun()
+
+    if evaluate:
+        if not answer.strip():
+            st.warning("Write your answer before requesting feedback.")
+        else:
+            try:
+                with st.spinner("Checking your explanation against the codebase…"):
+                    evaluation = evaluate_judge_answer(
+                        st.session_state.project_profile,
+                        st.session_state.project_id,
+                        st.session_state.judge_question,
+                        answer,
+                    )
+                st.session_state.judge_evaluation = evaluation
+                st.session_state.judge_history.append(
+                    {
+                        "question": st.session_state.judge_question,
+                        "answer": answer,
+                    }
+                )
+            except Exception as error:
+                st.error(f"Could not evaluate your answer: {error}")
 
     if st.session_state.get("judge_evaluation"):
-        st.markdown("### Defence feedback")
-        st.markdown(st.session_state.judge_evaluation)
+        with st.chat_message("assistant"):
+            st.markdown("**DevReady · Assessment**")
+            st.markdown(st.session_state.judge_evaluation)
+        if st.button("Ask me another question", type="primary"):
+            st.session_state.judge_question = None
+            st.session_state.judge_evaluation = None
+            st.session_state["judge_answer_input"] = ""
+            st.rerun()
 
     if st.session_state.judge_history:
-        with st.expander("Previous practice questions"):
+        with st.expander(f"Previous answers · {len(st.session_state.judge_history)}"):
             for index, item in enumerate(st.session_state.judge_history, start=1):
                 st.markdown(f"**{index}. {item['question']}**")
                 st.caption(f"Your answer: {item['answer']}")
@@ -1053,6 +1194,136 @@ def render_agent_tool_settings():
             st.rerun()
 
 
+# --------------------------------------------------
+# MAIN WORKSPACE
+# --------------------------------------------------
+
+WORKSPACES = [
+    "Overview",
+    "Ask DevReady",
+    "Build my pitch",
+    "Defend my project",
+    "Codebase explorer",
+]
+
+with st.sidebar:
+    st.markdown("# DevReady")
+    st.caption("TECHNICAL INTERVIEW & DUE DILIGENCE")
+    st.divider()
+
+    has_project = "analysis" in st.session_state
+    if has_project:
+        project_name = st.session_state.project_profile["project_name"]
+        st.markdown("**ACTIVE PROJECT**")
+        st.write(project_name)
+        st.caption(
+            f"{st.session_state.analysis['total_files']} files · "
+            f"{st.session_state.project_profile['statistics']['language_count']} languages"
+        )
+        st.divider()
+
+    selected_section = st.radio(
+        "Workspace",
+        WORKSPACES,
+        key="workspace_section",
+        label_visibility="collapsed",
+        disabled=not has_project,
+    )
+
+    st.divider()
+    if has_project:
+        with st.expander("Project memory", expanded=False):
+            st.caption(
+                "Conversation history is saved separately for this uploaded project."
+            )
+            st.write(
+                f"{count_project_messages(st.session_state.project_id)} saved messages"
+            )
+            confirm_sidebar_clear = st.checkbox(
+                "Clear all project conversations",
+                key="sidebar_confirm_clear_memory",
+            )
+            if st.button(
+                "Clear project memory",
+                disabled=not confirm_sidebar_clear,
+                use_container_width=True,
+            ):
+                clear_project_memory(st.session_state.project_id)
+                new_id = create_conversation(st.session_state.project_id)
+                st.session_state.active_conversation_id = new_id
+                st.session_state.devready_chat_history = []
+                st.rerun()
+
+        if selected_section == "Ask DevReady":
+            render_agent_tool_settings()
+
+        with st.expander("Project settings", expanded=False):
+            replacement_file = st.file_uploader(
+                "Upload a different project",
+                type=["zip"],
+                key="sidebar_replacement_project",
+            )
+            if replacement_file is not None and st.button(
+                "Analyze new project", type="primary", use_container_width=True
+            ):
+                try:
+                    with st.spinner("Preparing the new project workspace…"):
+                        analyze_uploaded_project(replacement_file)
+                    st.rerun()
+                except Exception as error:
+                    st.error(f"Could not analyze the project: {error}")
+
+    else:
+        st.caption("Upload a repository ZIP to open the workspace.")
+
+st.title("DevReady")
+st.caption("Know your code. Defend your decisions.")
+st.markdown(
+    "An AI technical interviewer and codebase due diligence workspace."
+)
+
+if "analysis" not in st.session_state:
+    with st.container(border=True):
+        st.markdown("### Prepare for a serious technical review")
+        st.write(
+            "Upload a source-code repository. DevReady will inspect its structure, "
+            "prepare evidence, and help you practise explaining and defending "
+            "the implementation."
+        )
+        uploaded_file = st.file_uploader(
+            "Project ZIP file",
+            type=["zip"],
+            help="Upload the source-code repository you want DevReady to inspect.",
+            key="initial_project_upload",
+        )
+        st.caption(
+            "When you use AI features, relevant project evidence and your prompts "
+            "are sent to the configured model provider."
+        )
+        if uploaded_file is not None and st.button(
+            "Analyze project", type="primary", use_container_width=True
+        ):
+            try:
+                with st.spinner(
+                    "Mapping files, analysing code and preparing your workspace…"
+                ):
+                    analyze_uploaded_project(uploaded_file)
+                st.success("Your project workspace is ready.")
+                st.rerun()
+            except Exception as error:
+                st.error(f"Could not analyze the project: {error}")
+else:
+    st.markdown(f"## {st.session_state.project_profile['project_name']}")
+    if selected_section == "Overview":
+        render_overview()
+    elif selected_section == "Ask DevReady":
+        render_chat()
+    elif selected_section == "Build my pitch":
+        render_pitch_builder()
+    elif selected_section == "Defend my project":
+        render_judge_defence()
+    elif selected_section == "Codebase explorer":
+        render_technical_details()
 # --------------------------------------------------
 # MAIN PAGE
 # --------------------------------------------------
