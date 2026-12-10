@@ -7,3 +7,5 @@ openai
 langgraph
 langchain-openai
 python-dotenv
+pytest
+ruff
