@@ -370,7 +370,6 @@ def analyze_uploaded_project(uploaded_file):
         "judge_evaluation",
         "agent_tool_selection",
         "judge_answer_input",
-        "judge_answer_version",
         "explorer_search_results",
         "explorer_search_question",
         "explorer_selected_file",
@@ -600,7 +599,7 @@ def render_chat():
             st.warning("Only the selected conversation will be deleted.")
             confirm_delete = st.checkbox(
                 "I understand this cannot be undone.",
-                key="confirm_delete_conversation",
+                key=f"confirm_delete_conversation_{active_id}",
             )
             if st.button(
                 "Delete conversation",
@@ -1090,6 +1089,7 @@ def render_judge_defence():
                         st.session_state.project_id,
                         previous_questions=previous,
                     )
+                st.session_state.judge_answer_version += 1
                 st.session_state.judge_evaluation = None
                 st.rerun()
             except Exception as error:
@@ -1102,7 +1102,10 @@ def render_judge_defence():
 
     answer = st.text_area(
         "Your answer",
-        key=f"judge_answer_input_{st.session_state.judge_answer_version}",
+        key=(
+            f"judge_answer_input_{st.session_state.project_id}_"
+            f"{st.session_state.judge_answer_version}"
+        ),
         placeholder="Explain your reasoning as if speaking to a senior developer…",
         height=150,
     )
