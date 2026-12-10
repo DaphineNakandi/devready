@@ -216,6 +216,7 @@ def analyze_uploaded_project(uploaded_file):
         "judge_question",
         "judge_history",
         "judge_evaluation",
+        "agent_tool_selection",
     ]
 
     for key in result_keys:
