@@ -9,28 +9,29 @@ MAX_MESSAGE_LENGTH = 20_000
 
 @contextmanager
 def _connect():
-    """Open and safely close the local conversation-memory database."""
+    """Open, transact and safely close the local memory database."""
     connection = sqlite3.connect(DATABASE_PATH, timeout=10)
 
     try:
-        connection.execute(
-        """
-        CREATE TABLE IF NOT EXISTS messages (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            project_id TEXT NOT NULL,
-            role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
-            content TEXT NOT NULL,
-            created_at TEXT NOT NULL
-        )
-        """
-    )
-        connection.execute(
-            """
-            CREATE INDEX IF NOT EXISTS idx_messages_project_id
-            ON messages(project_id, id)
-            """
-        )
-        yield connection
+        with connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS messages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    project_id TEXT NOT NULL,
+                    role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+                    content TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_messages_project_id
+                ON messages(project_id, id)
+                """
+            )
+            yield connection
     finally:
         connection.close()
 
