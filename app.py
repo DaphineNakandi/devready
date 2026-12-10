@@ -530,14 +530,14 @@ def render_technical_details():
         "These are static analysis results, not proof of runtime behaviour."
     )
 
-    with st.expander("Project structure", expanded=True):
+    with st.expander("Repository map — folders and files"):
         st.write(
             f"**{analysis['total_files']} files** across "
             f"**{analysis['total_directories']} directories**."
         )
         st.code("\n".join(analysis["file_tree"]), language="text")
 
-    with st.expander("Languages detected"):
+    with st.expander("Language support — detected vs analysed"):
         for item in st.session_state.languages:
             st.markdown(f"**{item['language']} — {item['file_count']} files**")
 
@@ -552,14 +552,14 @@ def render_technical_details():
             for file_path in item["files"]:
                 st.write(f"- `{file_path}`")
 
-    with st.expander("External dependencies"):
+    with st.expander("External packages — libraries used"):
         if analysis["dependencies"]:
             for dependency in analysis["dependencies"]:
                 st.write(f"- {dependency}")
         else:
             st.info("No dependencies were detected in supported configuration files.")
 
-    with st.expander("Internal Python dependencies"):
+    with st.expander("Python imports — file-to-file dependencies"):
         dependencies = st.session_state.dependencies
 
         if dependencies:
@@ -567,7 +567,7 @@ def render_technical_details():
                 st.write(f"**{dependency['source']}** → **{dependency['target']}**")
                 st.caption(f"Imported as: {dependency['import']}")
 
-            st.markdown("**Dependency graph**")
+            st.markdown("**Python import map**")
             graph = build_dependency_graph(
                 dependencies,
                 analysis["python_files"],
@@ -576,7 +576,7 @@ def render_technical_details():
         else:
             st.info("No internal Python import relationships were detected.")
 
-    with st.expander("Architecture and file relationships"):
+    with st.expander("Architecture map — module relationships"):
         if architecture:
             statistics = architecture["statistics"]
 
@@ -591,7 +591,7 @@ def render_technical_details():
                 if edge["relationship"] == "imports" and edge["target"] is not None
             ]
 
-            st.markdown("**Resolved relationships**")
+            st.markdown("**Resolved file relationships**")
 
             if import_edges:
                 for edge in import_edges:
@@ -636,7 +636,7 @@ def render_technical_details():
                     st.success("No unresolved relationships.")
 
             st.divider()
-            st.markdown("**Function, method and module-level call graph**")
+            st.markdown("**Code flow — detected function and method calls**")
 
             call_col1, call_col2, call_col3 = st.columns(3)
 
@@ -676,7 +676,7 @@ def render_technical_details():
         else:
             st.info("Architecture analysis is not available.")
 
-    with st.expander("JavaScript and JSX analysis"):
+    with st.expander("JavaScript analysis — symbols and imports"):
         javascript_results = st.session_state.javascript_results
 
         if javascript_results:
@@ -721,7 +721,7 @@ def render_technical_details():
         else:
             st.info("No JavaScript or JSX files were found.")
 
-    with st.expander("Python code intelligence"):
+    with st.expander("Python analysis — classes, functions and imports"):
         if st.button("Analyze Python code structure"):
             with st.spinner("Analyzing Python source files..."):
                 st.session_state.code_results = analyze_project_code(
@@ -763,7 +763,7 @@ def render_technical_details():
                     else:
                         st.caption("No standalone functions detected.")
 
-    with st.expander("Extracted source code sections"):
+    with st.expander("Indexed code sections — extracted source"):
         code_chunks = st.session_state.code_chunks
         st.metric("Extracted sections", len(code_chunks))
 
@@ -782,7 +782,7 @@ def render_technical_details():
                     language=chunk.get("language", "text"),
                 )
 
-    with st.expander("Project evidence profile"):
+    with st.expander("Project evidence — confirmed facts and unknowns"):
         st.markdown("**Confirmed facts**")
 
         for fact in profile["evidence_summary"]["confirmed_facts"]:
@@ -804,7 +804,7 @@ def render_technical_details():
         for unknown in profile["evidence_summary"]["unknowns"]:
             st.write(f"- {unknown}")
 
-    with st.expander("Semantic code search"):
+    with st.expander("Search code — semantic and keyword retrieval"):
         st.write(
             "Build a ChromaDB index to search extracted code using "
             "semantic similarity and keyword matching."
@@ -1142,14 +1142,13 @@ else:
         key="workspace_section",
     )
 
-    render_agent_tool_settings()
-
     st.divider()
 
     if selected_section == "Overview":
         render_overview()
 
     elif selected_section == "Ask DevReady":
+        render_agent_tool_settings()
         render_chat()
 
     elif selected_section == "Build my pitch":
