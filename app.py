@@ -856,6 +856,7 @@ def render_judge_defence():
         st.session_state.judge_history = []
 
     if st.button("Generate a judge question", type="primary"):
+        st.session_state["judge_answer_input"] = ""
         try:
             previous = [item["question"] for item in st.session_state.judge_history]
             with st.spinner("Finding a useful question from your project evidence..."):
