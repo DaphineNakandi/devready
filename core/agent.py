@@ -5,7 +5,7 @@ from pathlib import Path
 from langchain_core.messages import SystemMessage
 from langchain_core.tools import tool
 from langgraph.errors import GraphRecursionError
-from langgraph.graph import START, MessagesState, StateGraph
+from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
 from core.llm_client import get_llm
@@ -402,11 +402,14 @@ def create_devready_agent(
 
     graph_builder = StateGraph(MessagesState)
     graph_builder.add_node("agent", call_model)
-    graph_builder.add_node("tools", ToolNode(tools))
-
     graph_builder.add_edge(START, "agent")
-    graph_builder.add_conditional_edges("agent", tools_condition)
-    graph_builder.add_edge("tools", "agent")
+
+    if tools:
+        graph_builder.add_node("tools", ToolNode(tools))
+        graph_builder.add_conditional_edges("agent", tools_condition)
+        graph_builder.add_edge("tools", "agent")
+    else:
+        graph_builder.add_edge("agent", END)
 
     return graph_builder.compile()
 
