@@ -217,6 +217,7 @@ def analyze_uploaded_project(uploaded_file):
         "judge_history",
         "judge_evaluation",
         "agent_tool_selection",
+        "judge_answer_input",
     ]
 
     for key in result_keys:
@@ -975,6 +976,10 @@ with st.container(border=True):
         "Upload a project ZIP file",
         type=["zip"],
         help="Upload the source-code repository you want DevReady to inspect.",
+    )
+    st.caption(
+        "When you use the AI agent, pitch builder or judge practice, relevant "
+        "project evidence and your prompts are sent to the configured model provider."
     )
 
     if uploaded_file is not None:
