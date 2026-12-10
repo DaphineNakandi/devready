@@ -370,6 +370,17 @@ def analyze_uploaded_project(uploaded_file):
         "judge_evaluation",
         "agent_tool_selection",
         "judge_answer_input",
+        "judge_answer_version",
+        "explorer_search_results",
+        "explorer_search_question",
+        "explorer_selected_file",
+        "explorer_semantic_query",
+        "pitch_problem",
+        "pitch_audience",
+        "pitch_duration",
+        "pitch_step",
+        "active_conversation_id",
+        "conversations",
     ]
 
     for key in result_keys:
@@ -534,18 +545,13 @@ def render_overview():
                 st.success("No additional limitations were recorded.")
 
     st.divider()
-    st.markdown("### What would you like to do next?")
-    next_cols = st.columns(3)
-    actions = [
-        ("Ask about the code", "Ask DevReady"),
-        ("Prepare a project pitch", "Build my pitch"),
-        ("Practise reviewer questions", "Defend my project"),
-    ]
-    for column, (label, section) in zip(next_cols, actions):
-        with column:
-            if st.button(label, use_container_width=True):
-                st.session_state.workspace_section = section
-                st.rerun()
+    st.markdown("### Recommended next steps")
+    st.write(
+        "Start with **Ask DevReady** to investigate a design decision, "
+        "then use **Defend my project** to test whether you can explain it "
+        "clearly. Build a concise presentation when you are ready."
+    )
+
 
 def render_chat():
     """Render conversation history beside the active evidence-led chat."""
@@ -1066,6 +1072,9 @@ def render_judge_defence():
     if "judge_history" not in st.session_state:
         st.session_state.judge_history = []
 
+    if "judge_answer_version" not in st.session_state:
+        st.session_state.judge_answer_version = 0
+
     if not st.session_state.get("judge_question"):
         st.markdown("**Interview session**")
         st.write(
@@ -1073,7 +1082,6 @@ def render_judge_defence():
             "the implementation it found in your codebase."
         )
         if st.button("Start technical interview", type="primary"):
-            st.session_state["judge_answer_input"] = ""
             try:
                 previous = [item["question"] for item in st.session_state.judge_history]
                 with st.spinner("Preparing a question from your repository evidence…"):
@@ -1094,7 +1102,7 @@ def render_judge_defence():
 
     answer = st.text_area(
         "Your answer",
-        key="judge_answer_input",
+        key=f"judge_answer_input_{st.session_state.judge_answer_version}",
         placeholder="Explain your reasoning as if speaking to a senior developer…",
         height=150,
     )
@@ -1107,7 +1115,6 @@ def render_judge_defence():
     if next_question:
         st.session_state.judge_question = None
         st.session_state.judge_evaluation = None
-        st.session_state["judge_answer_input"] = ""
         st.rerun()
 
     if evaluate:
@@ -1139,7 +1146,6 @@ def render_judge_defence():
         if st.button("Ask me another question", type="primary"):
             st.session_state.judge_question = None
             st.session_state.judge_evaluation = None
-            st.session_state["judge_answer_input"] = ""
             st.rerun()
 
     if st.session_state.judge_history:
