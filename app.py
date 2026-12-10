@@ -1,5 +1,5 @@
+import hashlib
 import json
-import uuid
 from pathlib import Path
 
 import streamlit as st
@@ -12,6 +12,17 @@ from core.dependency_analyzer import analyze_dependencies
 from core.entry_point_analyzer import analyze_entry_points
 from core.javascript_analyzer import analyze_javascript_project
 from core.language_detector import detect_languages
+from core.memory_store import (
+    clear_project_memory,
+    count_project_messages,
+    load_recent_messages,
+    save_message,
+)
+from core.pitch_defender import (
+    evaluate_judge_answer,
+    generate_judge_question,
+    generate_pitch,
+)
 from core.project_profiler import build_project_profile
 from core.relationship_resolver import resolve_javascript_imports
 from core.repository_analyzer import analyze_repository
@@ -201,6 +212,10 @@ def analyze_uploaded_project(uploaded_file):
         "architecture",
         "devready_agent",
         "devready_chat_history",
+        "pitch_result",
+        "judge_question",
+        "judge_history",
+        "judge_evaluation",
     ]
 
     for key in result_keys:
@@ -208,7 +223,7 @@ def analyze_uploaded_project(uploaded_file):
 
     st.session_state.project_temp = temp_directory
     st.session_state.project_path = str(project_path)
-    st.session_state.project_id = uuid.uuid4().hex
+    st.session_state.project_id = hashlib.sha256(uploaded_file.getvalue()).hexdigest()[:32]
 
     dependencies = analyze_dependencies(project_path)
     analysis = analyze_repository(project_path)
@@ -250,6 +265,17 @@ def analyze_uploaded_project(uploaded_file):
     st.session_state.project_profile = project_profile
 
     # Create an agent scoped to this uploaded repository.
+    st.session_state.enabled_agent_tools = [
+        "inspect_project_structure",
+        "list_project_files",
+        "read_source_file",
+        "find_symbol",
+        "search_project_code",
+        "inspect_architecture",
+        "trace_file_relationships",
+        "inspect_entry_points",
+        "inspect_project_profile",
+    ]
     st.session_state.devready_agent = create_devready_agent(
         project_root=project_path,
         project_id=st.session_state.project_id,
@@ -257,9 +283,14 @@ def analyze_uploaded_project(uploaded_file):
         architecture=architecture,
         entry_points=entry_points,
         project_profile=project_profile,
+        enabled_tools=st.session_state.enabled_agent_tools,
     )
 
-    st.session_state.devready_chat_history = []
+    st.session_state.devready_chat_history = load_recent_messages(
+        st.session_state.project_id,
+        limit=40,
+    )
+    st.session_state.judge_history = []
 
 
 def render_overview():
@@ -341,7 +372,11 @@ def render_chat():
 
     history = st.session_state.devready_chat_history
 
-    if st.button("Clear conversation", key="clear_devready_chat"):
+    memory_count = count_project_messages(st.session_state.project_id)
+    st.caption(f"Project memory: {memory_count} saved messages")
+
+    if st.button("Clear conversation and project memory", key="clear_devready_chat"):
+        clear_project_memory(st.session_state.project_id)
         st.session_state.devready_chat_history = []
         st.rerun()
 
@@ -363,6 +398,7 @@ def render_chat():
                 "content": prompt,
             }
         )
+        save_message(st.session_state.project_id, "user", prompt)
 
         with st.chat_message("user"):
             st.markdown(prompt)
@@ -380,6 +416,7 @@ def render_chat():
             else:
                 st.markdown(response)
                 history.append({"role": "assistant", "content": response})
+                save_message(st.session_state.project_id, "assistant", response)
 
 
 def render_technical_details():
@@ -753,6 +790,166 @@ def render_technical_details():
                 st.info("No sufficiently relevant code sections were found.")
 
 
+def render_pitch_builder():
+    """Generate a pitch grounded in repository evidence and user-supplied context."""
+    st.subheader("Build my pitch")
+    st.write(
+        "Turn verified implementation details into a clear hackathon pitch. "
+        "DevReady separates repository evidence from claims you still need to verify."
+    )
+
+    with st.form("pitch_builder_form"):
+        problem = st.text_area(
+            "What problem are you trying to solve?",
+            placeholder="Describe the real problem and who experiences it.",
+        )
+        audience = st.text_input(
+            "Who is the intended audience or beneficiary?",
+            placeholder="For example: university lecturers and deaf students",
+        )
+        impact_evidence = st.text_area(
+            "What evidence of impact do you have?",
+            placeholder=(
+                "Share survey results, pilot feedback, measured outcomes, "
+                "or leave blank if you have not measured impact."
+            ),
+        )
+        duration = st.selectbox(
+            "Pitch duration",
+            ["60 seconds", "2 minutes", "3 minutes", "5 minutes"],
+            index=2,
+        )
+        submitted = st.form_submit_button("Build evidence-based pitch", type="primary")
+
+    if submitted:
+        try:
+            with st.spinner("Checking repository evidence and preparing your pitch..."):
+                st.session_state.pitch_result = generate_pitch(
+                    project_profile=st.session_state.project_profile,
+                    project_id=st.session_state.project_id,
+                    problem=problem,
+                    audience=audience,
+                    impact_evidence=impact_evidence,
+                    duration=duration,
+                )
+        except Exception as error:
+            st.error(f"Could not generate the pitch: {error}")
+
+    if st.session_state.get("pitch_result"):
+        st.markdown("### Your pitch")
+        st.markdown(st.session_state.pitch_result)
+
+
+def render_judge_defence():
+    """Run a repository-grounded judge practice session."""
+    st.subheader("Defend my project")
+    st.write(
+        "Practise answering difficult reviewer questions. Your answers are "
+        "evaluated against the uploaded repository, not confidence or buzzwords."
+    )
+
+    if "judge_history" not in st.session_state:
+        st.session_state.judge_history = []
+
+    if st.button("Generate a judge question", type="primary"):
+        try:
+            previous = [item["question"] for item in st.session_state.judge_history]
+            with st.spinner("Finding a useful question from your project evidence..."):
+                question = generate_judge_question(
+                    st.session_state.project_profile,
+                    st.session_state.project_id,
+                    previous_questions=previous,
+                )
+            st.session_state.judge_question = question
+            st.session_state.judge_evaluation = None
+        except Exception as error:
+            st.error(f"Could not generate a judge question: {error}")
+
+    question = st.session_state.get("judge_question")
+    if question:
+        st.markdown("### Judge question")
+        st.info(question)
+        answer = st.text_area(
+            "Your answer",
+            key="judge_answer_input",
+            placeholder="Answer as if you were explaining this to a judge.",
+        )
+
+        if st.button("Evaluate my answer"):
+            if not answer.strip():
+                st.warning("Write your answer before requesting feedback.")
+            else:
+                try:
+                    with st.spinner("Comparing your answer with repository evidence..."):
+                        evaluation = evaluate_judge_answer(
+                            st.session_state.project_profile,
+                            st.session_state.project_id,
+                            question,
+                            answer,
+                        )
+                    st.session_state.judge_evaluation = evaluation
+                    st.session_state.judge_history.append(
+                        {"question": question, "answer": answer}
+                    )
+                except Exception as error:
+                    st.error(f"Could not evaluate your answer: {error}")
+
+    if st.session_state.get("judge_evaluation"):
+        st.markdown("### Defence feedback")
+        st.markdown(st.session_state.judge_evaluation)
+
+    if st.session_state.judge_history:
+        with st.expander("Previous practice questions"):
+            for index, item in enumerate(st.session_state.judge_history, start=1):
+                st.markdown(f"**{index}. {item['question']}**")
+                st.caption(f"Your answer: {item['answer']}")
+
+
+def render_agent_tool_settings():
+    """Let the user enable or disable repository investigation tools."""
+    tool_labels = {
+        "inspect_project_structure": "Inspect project structure",
+        "list_project_files": "List project files",
+        "read_source_file": "Read source files",
+        "find_symbol": "Find functions, classes and methods",
+        "search_project_code": "Search indexed project code",
+        "inspect_architecture": "Inspect architecture graph",
+        "trace_file_relationships": "Trace file relationships",
+        "inspect_entry_points": "Inspect application entry points",
+        "inspect_project_profile": "Inspect evidence profile",
+    }
+
+    with st.expander("Agent tool permissions", expanded=False):
+        st.write(
+            "Choose which repository tools DevReady may use in the Ask workspace. "
+            "Changes take effect when you apply them."
+        )
+        current = st.session_state.get("enabled_agent_tools", list(tool_labels))
+        selected_labels = st.multiselect(
+            "Enabled tools",
+            options=list(tool_labels.values()),
+            default=[tool_labels[name] for name in current if name in tool_labels],
+            key="agent_tool_selection",
+        )
+
+        if st.button("Apply tool settings"):
+            selected = [
+                name for name, label in tool_labels.items() if label in selected_labels
+            ]
+            st.session_state.enabled_agent_tools = selected
+            st.session_state.devready_agent = create_devready_agent(
+                project_root=st.session_state.project_path,
+                project_id=st.session_state.project_id,
+                code_chunks=st.session_state.code_chunks,
+                architecture=st.session_state.architecture,
+                entry_points=st.session_state.entry_points,
+                project_profile=st.session_state.project_profile,
+                enabled_tools=selected,
+            )
+            st.success(f"Agent tools updated: {len(selected)} enabled.")
+            st.rerun()
+
+
 # --------------------------------------------------
 # MAIN PAGE
 # --------------------------------------------------
@@ -808,9 +1005,17 @@ else:
 
     st.markdown(f"### Workspace: {project_name}")
 
+    render_agent_tool_settings()
+
     selected_section = st.radio(
         "Choose a workspace section",
-        ["Overview", "Ask DevReady", "Technical details"],
+        [
+            "Overview",
+            "Ask DevReady",
+            "Build my pitch",
+            "Defend my project",
+            "Technical details",
+        ],
         horizontal=True,
         label_visibility="collapsed",
         key="workspace_section",
@@ -823,6 +1028,12 @@ else:
 
     elif selected_section == "Ask DevReady":
         render_chat()
+
+    elif selected_section == "Build my pitch":
+        render_pitch_builder()
+
+    elif selected_section == "Defend my project":
+        render_judge_defence()
 
     elif selected_section == "Technical details":
         render_technical_details()
