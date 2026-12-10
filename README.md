@@ -1,26 +1,27 @@
 # DevReady
 
-**Understand your code. Own your decisions. Defend your work.**
+**Know your code. Defend your decisions.**
 
-DevReady is a repository-aware technical mentor that helps people understand software they have built or are responsible for, explain how it works, and confidently defend their decisions.
+DevReady is an AI technical interview and codebase due diligence workspace. It helps developers prepare for high-stakes technical interviews, code reviews and technical due diligence by testing their understanding of a real codebase and evaluating their explanations against source evidence.
 
 ## The problem
 
 Building software and understanding it deeply are not always the same thing. A student may need to defend a final-year project. A developer may inherit an unfamiliar codebase. A beginner may have assembled an application but struggle to explain how its parts fit together. A team may have a working product but find it difficult to communicate what is genuinely implemented.
 
-The gap is between **having software that works** and **understanding it well enough to explain and stand behind it**.
+The gap is between **having software that works** and **being able to explain, justify and defend the engineering behind it when someone examines it critically**.
 
-DevReady helps close that gap. Hackathons and project reviews are useful settings for the product, but they are not its only audience or purpose.
+DevReady acts like a demanding but fair Senior Developer or Tech Lead. It investigates the uploaded repository, asks probing questions about architecture and implementation, evaluates answers against available source evidence, and helps developers communicate technical decisions and limitations clearly. It supports preparation for technical due diligence; it does not certify security, production readiness or investment readiness.
 
 ## How DevReady helps
 
-DevReady connects three experiences:
+DevReady connects four experiences:
 
-1. **Understand your project** — upload a repository, explore its structure and technologies, inspect how files and code symbols relate, and ask questions grounded in source evidence.
-2. **Prepare to explain it** — turn implementation evidence and your own context into a clear presentation, while identifying claims that still need verification.
-3. **Practise defending it** — respond to challenging questions and receive feedback comparing your answer with available repository evidence.
+1. **Investigate** — upload a repository and inspect its structure, technologies, code symbols and recorded relationships.
+2. **Question** — ask the workspace to trace implementation details and gather source evidence before explaining its findings.
+3. **Challenge** — practise technical interview and code-review questions that test architecture knowledge, implementation choices and trade-offs.
+4. **Prepare** — build a clear, evidence-grounded explanation of the project and identify claims that still need verification.
 
-The intended users include students, beginner and early-career developers, project teams, and people taking responsibility for an unfamiliar codebase.
+The intended users include developers preparing for technical interviews, project owners facing code reviews or due diligence, and people taking responsibility for an unfamiliar codebase.
 
 ## Current capabilities
 
@@ -32,7 +33,7 @@ The intended users include students, beginner and early-career developers, proje
 - Project evidence profile with confirmed observations and explicit unknowns.
 - LangGraph repository agent with nine configurable investigation tools.
 - ChromaDB semantic retrieval combined with keyword ranking.
-- SQLite conversation history isolated by uploaded archive fingerprint.
+- SQLite conversation history separated by project and individual chat.
 - Evidence-grounded presentation generation.
 - Reviewer-question practice and evidence-based answer feedback.
 
@@ -103,7 +104,7 @@ Open **Build my pitch**. Describe the problem, intended audience and any measure
 
 ### Practise defending your decisions
 
-Open **Defend my project**, generate a reviewer question, write your answer and request an evidence-based evaluation. Use the feedback to identify what you should inspect or learn next.
+Open **Defend my project** to start a technical interview. DevReady asks a question based on the repository, then evaluates your answer against available evidence. Use the feedback to identify what you should inspect or learn next.
 
 ### Configure tools
 
@@ -111,7 +112,7 @@ Use Agent tool permissions in Ask DevReady to enable or disable repository inves
 
 ## Memory and project isolation
 
-Conversation turns are stored locally in `devready_memory.sqlite3`. The project identifier is derived from the uploaded ZIP bytes, so re-uploading the same archive restores its conversation history. A changed ZIP produces a different project identifier. The Ask workspace offers a control to clear that project's stored conversation history.
+Conversations are stored locally in `devready_memory.sqlite3`, separated by project and individual chat. The project identifier is derived from the uploaded ZIP bytes, so re-uploading the same archive restores its conversation history. A changed ZIP produces a different project identifier. Individual conversations can be deleted without deleting the others; project memory settings clear all conversations for that uploaded project. Existing project-only history is migrated into an earlier conversation when the database is opened.
 
 The ChromaDB index is also separated by project identifier. Local databases are excluded from Git.
 
