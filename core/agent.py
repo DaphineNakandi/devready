@@ -95,6 +95,7 @@ def create_devready_agent(
     architecture=None,
     entry_points=None,
     project_profile=None,
+    enabled_tools=None,
 ):
     """Build a LangGraph agent scoped to one uploaded repository."""
     project_root = Path(project_root).resolve()
@@ -370,19 +371,30 @@ def create_devready_agent(
 
         return json.dumps(safe_profile, indent=2, default=str)[:15_000]
 
+    tool_registry = {
+        "inspect_project_structure": inspect_project_structure,
+        "list_project_files": list_project_files,
+        "read_source_file": read_source_file,
+        "find_symbol": find_symbol,
+        "search_project_code": search_project_code,
+        "inspect_architecture": inspect_architecture,
+        "trace_file_relationships": trace_file_relationships,
+        "inspect_entry_points": inspect_entry_points,
+        "inspect_project_profile": inspect_project_profile,
+    }
+
+    selected_names = (
+        set(tool_registry)
+        if enabled_tools is None
+        else set(enabled_tools) & set(tool_registry)
+    )
     tools = [
-        inspect_project_structure,
-        list_project_files,
-        read_source_file,
-        find_symbol,
-        search_project_code,
-        inspect_architecture,
-        trace_file_relationships,
-        inspect_entry_points,
-        inspect_project_profile,
+        selected_tool
+        for name, selected_tool in tool_registry.items()
+        if name in selected_names
     ]
 
-    model_with_tools = get_llm().bind_tools(tools)
+    model_with_tools = get_llm().bind_tools(tools) if tools else get_llm()
 
     def call_model(state: MessagesState):
         response = model_with_tools.invoke(state["messages"])
