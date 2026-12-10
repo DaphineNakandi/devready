@@ -91,6 +91,90 @@ def build_dependency_graph(dependencies, python_files):
     return "\n".join(graph)
 
 
+def build_call_graph(architecture):
+    """Build a Graphviz diagram of detected function and method calls."""
+    nodes = {
+        node["id"]: node
+        for node in architecture.get("nodes", [])
+        if node["type"] in {"function", "method", "module"}
+    }
+
+    call_edges = [
+        edge
+        for edge in architecture.get("edges", [])
+        if edge["relationship"] == "calls"
+    ]
+
+    if not call_edges:
+        return None
+
+    connected_ids = set()
+
+    for edge in call_edges:
+        connected_ids.add(edge["source"])
+
+        if edge["target"]:
+            connected_ids.add(edge["target"])
+
+        connected_ids.update(edge.get("evidence", {}).get("candidate_ids", []))
+
+    graph = [
+        "digraph call_graph {",
+        'rankdir="LR";',
+        'bgcolor="transparent";',
+        'graph [nodesep="0.5", ranksep="0.8"];',
+        (
+            'node [shape=box, style="rounded,filled", '
+            'fontname="Arial", fontsize=10, color="#526579", '
+            'fontcolor="#17212B", fillcolor="#E8EEF4"];'
+        ),
+        'edge [fontname="Arial", fontsize=9, arrowsize=0.8];',
+    ]
+
+    for node_id in sorted(connected_ids):
+        node = nodes.get(node_id)
+
+        if not node:
+            continue
+
+        if node["type"] == "module":
+            label = f"Module\\n{node['file_path']}"
+        else:
+            name = node["name"]
+
+            if node["type"] == "method" and node.get("class_name"):
+                label = f"{node['class_name']}.{name}"
+            else:
+                label = name
+
+        graph.append(f"{json.dumps(node_id)} [label={json.dumps(label)}];")
+
+    for edge in call_edges:
+        source = edge["source"]
+        target = edge["target"]
+        evidence = edge.get("evidence", {})
+        line = evidence.get("line", "?")
+
+        if target and target in nodes:
+            graph.append(
+                f"{json.dumps(source)} -> {json.dumps(target)} "
+                f'[label="calls · line {line}", color="#C66A3D", '
+                "penwidth=1.5];"
+            )
+
+        elif edge.get("confidence") == "ambiguous":
+            for candidate_id in evidence.get("candidate_ids", []):
+                if candidate_id in nodes:
+                    graph.append(
+                        f"{json.dumps(source)} -> {json.dumps(candidate_id)} "
+                        f'[label="ambiguous · line {line}", '
+                        'color="#D69E36", style="dashed"];'
+                    )
+
+    graph.append("}")
+    return "\n".join(graph)
+
+
 def analyze_uploaded_project(uploaded_file):
     """Run repository analysis and prepare the project-specific agent."""
 
@@ -396,7 +480,9 @@ def render_technical_details():
                 st.info("No resolved file-to-file imports were found.")
 
             unresolved = [
-                edge for edge in architecture["edges"] if edge["target"] is None
+                edge
+                for edge in architecture["edges"]
+                if edge["relationship"] == "imports" and edge["target"] is None
             ]
 
             with st.expander(f"Unresolved relationships ({len(unresolved)})"):
@@ -414,6 +500,44 @@ def render_technical_details():
                             st.caption(f"Line {evidence['line']}")
                 else:
                     st.success("No unresolved relationships.")
+
+            st.divider()
+            st.markdown("**Function, method and module-level call graph**")
+
+            call_col1, call_col2, call_col3 = st.columns(3)
+
+            call_col1.metric(
+                "Detected calls",
+                statistics.get("total_calls", 0),
+            )
+            call_col2.metric(
+                "Resolved calls",
+                statistics.get("resolved_calls", 0),
+            )
+            call_col3.metric(
+                "Ambiguous calls",
+                statistics.get("ambiguous_calls", 0),
+            )
+
+            call_graph = build_call_graph(architecture)
+
+            if call_graph:
+                st.graphviz_chart(
+                    call_graph,
+                    use_container_width=True,
+                )
+
+                st.caption(
+                    "Solid orange edges represent statically matched calls. "
+                    "Dashed amber edges represent ambiguous matches. "
+                    "These relationships are inferred from source code, "
+                    "not observed at runtime."
+                )
+            else:
+                st.info(
+                    "No calls between extracted functions methods or module-level "
+                    "code could be connected to local definitions."
+                )
 
         else:
             st.info("Architecture analysis is not available.")

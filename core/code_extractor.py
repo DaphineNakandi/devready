@@ -186,6 +186,21 @@ def extract_javascript_file(file_path, project_path):
             }
         )
 
+    # Extract individual class methods so they can become graph nodes.
+    for method in analysis["methods"]:
+        chunks.append(
+            {
+                "file_path": relative_path,
+                "symbol_name": method["name"],
+                "symbol_type": "method",
+                "language": language,
+                "class_name": method.get("class_name"),
+                "start_line": method["start_line"],
+                "end_line": method["end_line"],
+                "source_code": method["source_code"],
+            }
+        )
+
     # Preserve the complete file as module-level context.
     if source.strip():
         source_lines = source.splitlines()
