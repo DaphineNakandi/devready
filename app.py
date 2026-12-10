@@ -893,7 +893,8 @@ def render_pitch_builder():
     """Generate a pitch grounded in repository evidence and user-supplied context."""
     st.subheader("Build my pitch")
     st.write(
-        "Turn verified implementation details into a clear hackathon pitch. "
+        "Turn verified implementation details into a clear explanation of your project. "
+        "Prepare for a project review, demo, interview or hackathon presentation. "
         "DevReady separates repository evidence from claims you still need to verify."
     )
 
@@ -909,8 +910,8 @@ def render_pitch_builder():
         impact_evidence = st.text_area(
             "What evidence of impact do you have?",
             placeholder=(
-                "Share survey results, pilot feedback, measured outcomes, "
-                "or leave blank if you have not measured impact."
+                "Share user feedback, pilot results, measured outcomes, "
+                "or explain what is still unverified."
             ),
         )
         duration = st.selectbox(
@@ -1060,7 +1061,7 @@ def render_agent_tool_settings():
 st.title("DevReady")
 st.caption("Understand your code. Own your decisions. Defend your work.")
 st.markdown(
-    "A project workspace that helps you explore your code, prepare your pitch "
+    "A workspace to understand the software you build or maintain, explain how it works, "
     "and practise defending your decisions."
 )
 
