@@ -84,3 +84,27 @@ def test_judge_answer_evaluation_checks_evidence(monkeypatch):
     )
 
     assert result == "Partially supported."
+
+
+def test_judge_question_is_generated_from_project_evidence(monkeypatch):
+    monkeypatch.setattr(
+        pitch_defender,
+        "_retrieve_evidence",
+        lambda *args, **kwargs: {"retrieved_code": [{"file": "payments.py"}]},
+    )
+
+    class FakeLLM:
+        def invoke(self, prompt):
+            assert "exactly ONE specific question" in prompt
+            assert "payments.py" in prompt
+            return SimpleNamespace(content="How is payment validation handled?")
+
+    monkeypatch.setattr(pitch_defender, "get_llm", lambda: FakeLLM())
+
+    result = pitch_defender.generate_judge_question(
+        {"project_name": "Demo"},
+        "project-a",
+        previous_questions=["How does the UI load?"],
+    )
+
+    assert result == "How is payment validation handled?"
