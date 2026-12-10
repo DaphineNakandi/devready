@@ -42,4 +42,5 @@ def test_agent_can_run_without_repository_tools(tmp_path, monkeypatch):
     result = compiled.invoke({"messages": [("user", "Explain the project.")]})
 
     assert fake_llm.bound_tool_names is None
+    assert "tools" not in compiled.get_graph().nodes
     assert result["messages"][-1].content == "Test response"
