@@ -900,11 +900,11 @@ def render_pitch_builder():
     with st.form("pitch_builder_form"):
         problem = st.text_area(
             "What problem are you trying to solve?",
-            placeholder="Describe the real problem and who experiences it.",
+            placeholder="What challenge does your project address, and who experiences it?",
         )
         audience = st.text_input(
             "Who is the intended audience or beneficiary?",
-            placeholder="For example: university lecturers and deaf students",
+            placeholder="For example: students, developers, project reviewers or potential collaborators",
         )
         impact_evidence = st.text_area(
             "What evidence of impact do you have?",
