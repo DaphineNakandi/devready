@@ -55,9 +55,9 @@ def generate_pitch(
     )
 
     prompt = f"""
-You are DevReady's truthful hackathon pitch coach.
+You are DevReady's clear, truthful project communication coach.
 
-Create a clear, persuasive pitch using ONLY the supplied repository evidence
+Create a clear, engaging, story-led presentation using ONLY the supplied repository evidence
 and the user-provided context. Never invent users, adoption, measured impact,
 revenue, partnerships, deployment status, integrations, or implemented features.
 If a claim is not evidenced, label it as a proposal, goal, or unverified claim.
@@ -74,17 +74,17 @@ Target speaking duration: {duration}
 REPOSITORY EVIDENCE (JSON)
 {evidence}
 
+Write for a non-technical listener first. Use a relatable opening situation or short illustrative scenario, but do not invent a personal story or pretend an illustrative scenario actually happened. Explain the problem, who experiences it, what the project does, and why it matters in plain language. Avoid jargon, implementation details and lists of libraries in the spoken script. Do not assume the project is only for hackathons; adapt to the audience and context supplied by the user.
+
 Produce:
 1. A memorable one-sentence project description.
-2. A pitch script appropriate to the requested duration.
-3. The problem, solution, target audience and how the implementation works.
-4. Three technical claims, each tied to a file/symbol when possible.
+2. A natural, story-led presentation script appropriate to the requested duration.
+3. A concise breakdown of the problem, solution, intended audience and user benefit.
+4. A separate technical evidence section with three claims tied to files/symbols when possible. Keep this out of the spoken script unless useful.
 5. A section titled "Claims to verify before presenting" listing missing evidence.
-6. Three likely judge follow-up questions.
+6. Three likely questions from a reviewer, customer, interviewer or judge, appropriate to the context.
 
-Be honest when the repository does not establish the problem, audience, or impact.
-Do not fabricate a personal story. Use placeholders where user context is missing.
-Keep the language natural and suitable for a student hackathon presentation.
+Be honest when the repository does not establish the problem, audience, or impact. Do not fabricate a personal story. Use placeholders where user context is missing. Keep the spoken script clear, convincing, human and accessible to a layperson.
 """
     response = get_llm().invoke(prompt)
     return (
