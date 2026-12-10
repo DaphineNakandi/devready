@@ -44,7 +44,7 @@ def generate_pitch(
     impact_evidence,
     duration,
 ):
-    """Generate a hackathon pitch constrained by repository and user evidence."""
+    """Generate a project presentation constrained by repository and user evidence."""
     if not project_profile:
         raise ValueError("Analyze a project before generating a pitch.")
 
