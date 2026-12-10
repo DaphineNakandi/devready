@@ -466,17 +466,12 @@ def render_chat():
 
     history = st.session_state.devready_chat_history
 
-    memory_count = count_project_messages(st.session_state.project_id)
-    st.caption(
-        f"Project memory: {memory_count} saved messages. "
-        "Recent conversation context is restored when you upload the same ZIP again."
-    )
-
     if st.button("Clear conversation and project memory", key="clear_devready_chat"):
         clear_project_memory(st.session_state.project_id)
         st.session_state.devready_chat_history = []
         st.rerun()
 
+    memory_caption = st.empty()
     for message in history:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
@@ -506,6 +501,7 @@ def render_chat():
                     st.session_state.devready_agent,
                     prompt,
                     conversation_history=previous_history,
+                    tools_enabled=bool(st.session_state.enabled_agent_tools),
                 )
             except Exception as error:
                 st.error("I couldn't complete that investigation.")
@@ -514,6 +510,12 @@ def render_chat():
                 st.markdown(response)
                 history.append({"role": "assistant", "content": response})
                 save_message(st.session_state.project_id, "assistant", response)
+
+    memory_count = count_project_messages(st.session_state.project_id)
+    memory_caption.caption(
+        f"Project memory: {memory_count} saved messages. "
+        "Recent conversation context is restored when you upload the same ZIP again."
+    )
 
 
 def render_technical_details():
