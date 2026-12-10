@@ -513,7 +513,7 @@ def render_chat():
 
     memory_count = count_project_messages(st.session_state.project_id)
     memory_caption.caption(
-        f"Project memory: {memory_count} saved messages. "
+        f"SQLite project memory: {memory_count} saved messages. "
         "Recent conversation context is restored when you upload the same ZIP again."
     )
 
