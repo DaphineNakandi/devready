@@ -578,21 +578,22 @@ def render_chat():
             st.rerun()
 
         st.caption("This project's interview and investigation threads.")
-        for item in conversations:
-            title = item["title"] or "New conversation"
-            label = title[:32] + ("…" if len(title) > 32 else "")
-            if st.button(
-                label,
-                key=f"conversation_{item['id']}",
-                use_container_width=True,
-                type="secondary" if item["id"] != active_id else "primary",
-                help=f"{item['message_count']} messages",
-            ):
-                st.session_state.active_conversation_id = item["id"]
-                st.session_state.devready_chat_history = load_recent_messages(
-                    project_id, limit=40, conversation_id=item["id"]
-                )
-                st.rerun()
+        with st.container(height=510):
+            for item in conversations:
+                title = item["title"] or "New conversation"
+                label = title[:32] + ("…" if len(title) > 32 else "")
+                if st.button(
+                    label,
+                    key=f"conversation_{item['id']}",
+                    use_container_width=True,
+                    type="secondary" if item["id"] != active_id else "primary",
+                    help=f"{item['message_count']} messages",
+                ):
+                    st.session_state.active_conversation_id = item["id"]
+                    st.session_state.devready_chat_history = load_recent_messages(
+                        project_id, limit=40, conversation_id=item["id"]
+                    )
+                    st.rerun()
 
         st.divider()
         with st.popover("Delete this conversation", use_container_width=True):
@@ -635,7 +636,7 @@ def render_chat():
                 )
                 confirm_memory = st.checkbox(
                     "Clear all project conversations",
-                    key="confirm_clear_project_memory",
+                    key=f"confirm_clear_project_memory_{project_id}",
                 )
                 if st.button(
                     "Clear project memory",
@@ -1220,6 +1221,16 @@ WORKSPACES = [
     "Codebase Explorer",
 ]
 
+legacy_sections = {
+    "Build my pitch": "Build My Pitch",
+    "Defend my project": "Defend My Project",
+    "Codebase explorer": "Codebase Explorer",
+}
+if st.session_state.get("workspace_section") in legacy_sections:
+    st.session_state.workspace_section = legacy_sections[
+        st.session_state.workspace_section
+    ]
+
 with st.sidebar:
     st.markdown("# DevReady")
     st.caption("TECHNICAL INTERVIEW & DUE DILIGENCE")
@@ -1255,7 +1266,7 @@ with st.sidebar:
             )
             confirm_sidebar_clear = st.checkbox(
                 "Clear all project conversations",
-                key="sidebar_confirm_clear_memory",
+                key=f"sidebar_confirm_clear_memory_{st.session_state.project_id}",
             )
             if st.button(
                 "Clear project memory",
