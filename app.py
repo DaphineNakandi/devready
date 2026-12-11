@@ -254,8 +254,8 @@ def build_dependency_graph(dependencies, python_files):
     return "\n".join(graph)
 
 
-def build_call_graph(architecture):
-    """Build a Graphviz diagram of detected function and method calls."""
+def build_call_graph(architecture, filter_query=""):
+    """Build a Graphviz call graph, optionally focused on matching nodes."""
     nodes = {
         node["id"]: node
         for node in architecture.get("nodes", [])
@@ -270,6 +270,35 @@ def build_call_graph(architecture):
 
     if not call_edges:
         return None
+
+    query = filter_query.strip().casefold()
+    matching_ids = set()
+
+    if query:
+        matching_ids = {
+            node_id
+            for node_id, node in nodes.items()
+            if query in str(node.get("name", "")).casefold()
+            or query in str(node.get("file_path", "")).casefold()
+            or query in str(node.get("class_name") or "").casefold()
+        }
+
+        if not matching_ids:
+            return None
+
+        call_edges = [
+            edge
+            for edge in call_edges
+            if edge["source"] in matching_ids
+            or edge.get("target") in matching_ids
+            or any(
+                candidate in matching_ids
+                for candidate in edge.get("evidence", {}).get("candidate_ids", [])
+            )
+        ]
+
+        if not call_edges:
+            return None
 
     connected_ids = set()
 
@@ -310,7 +339,13 @@ def build_call_graph(architecture):
             else:
                 label = name
 
-        graph.append(f"{json.dumps(node_id)} [label={json.dumps(label)}];")
+        if node_id in matching_ids:
+            graph.append(
+                f"{json.dumps(node_id)} [label={json.dumps(label)}, "
+                'fillcolor="#C8754D", penwidth=2.5];'
+            )
+        else:
+            graph.append(f"{json.dumps(node_id)} [label={json.dumps(label)}];")
 
     for edge in call_edges:
         source = edge["source"]
@@ -335,8 +370,7 @@ def build_call_graph(architecture):
                     )
 
     graph.append("}")
-    return "\n".join(graph)
-
+    return "\\n".join(graph)
 
 def analyze_uploaded_project(uploaded_file):
     """Run repository analysis and prepare the project-specific agent."""
@@ -925,9 +959,32 @@ def render_technical_details():
                 metric_cols[0].metric("Graph nodes", statistics["total_nodes"])
                 metric_cols[1].metric("Resolved imports", statistics["resolved_imports"])
                 metric_cols[2].metric("Unresolved imports", statistics["unresolved_imports"])
-                call_graph = build_call_graph(architecture)
+                graph_query = st.text_input(
+                    "Find a function, method or file",
+                    placeholder="e.g. ask_devready, agent.py, search_code",
+                    key="architecture_graph_filter",
+                )
+                call_graph = build_call_graph(
+                    architecture,
+                    filter_query=graph_query,
+                )
                 if call_graph:
+                    if graph_query.strip():
+                        st.caption(
+                            "Showing matching nodes and their directly connected "
+                            "relationships. Matching nodes are highlighted."
+                        )
+                    else:
+                        st.caption(
+                            "Showing the full detected call graph. Search to focus "
+                            "on a particular part."
+                        )
                     st.graphviz_chart(call_graph, use_container_width=True)
+                elif graph_query.strip():
+                    st.info(
+                        "No matching connected nodes were found. Try a different "
+                        "function, method or file name."
+                    )
                 else:
                     st.caption("No connected function or method calls were detected.")
                 st.caption(
