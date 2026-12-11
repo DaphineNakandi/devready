@@ -48,16 +48,16 @@ st.markdown(
     """
     <style>
     :root {
-        --bg: #151513;
-        --sidebar: #191916;
-        --panel: #201f1c;
-        --panel-hover: #292722;
-        --border: #393630;
-        --border-soft: #302e29;
-        --text: #eee9df;
-        --muted: #aaa398;
-        --accent: #c8754d;
-        --accent-hover: #d88a63;
+        --bg: #141B1A;
+        --sidebar: #17211F;
+        --panel: #1D2926;
+        --panel-hover: #263632;
+        --border: #354540;
+        --border-soft: #2B3934;
+        --text: #E8EEE9;
+        --muted: #A6B3AC;
+        --accent: #4F9D91;
+        --accent-hover: #69B5A8;
     }
 
     .stApp,
@@ -152,7 +152,7 @@ st.markdown(
     div.stButton > button[kind="primary"] {
         background: var(--accent);
         border-color: var(--accent);
-        color: #171411;
+        color: #10201D;
         font-weight: 650;
     }
 
@@ -231,15 +231,15 @@ def build_dependency_graph(dependencies, python_files):
     graph = [
         "digraph dependencies {",
         'rankdir="LR";',
-        'node [shape=box, style="rounded,filled", color="#526579", fontname="Arial"];',
-        'edge [color="#64748B", arrowsize=0.8];',
+        'node [shape=box, style="rounded,filled", color="#52736B", fontname="Arial"];',
+        'edge [color="#52736B", arrowsize=0.8];',
         'bgcolor="transparent";',
     ]
 
     for file_path in sorted(files):
         filename = file_path.split("/")[-1]
         label = file_path if filename_counts[filename] > 1 else filename
-        fill_color = "#E8EEF4" if file_path in connected_files else "#F5E9D2"
+        fill_color = "#DCEBE5" if file_path in connected_files else "#E8E5D8"
 
         graph.append(
             f"{json.dumps(file_path)} "
@@ -316,8 +316,8 @@ def build_call_graph(architecture, filter_query=""):
         'graph [nodesep="0.5", ranksep="0.8"];',
         (
             'node [shape=box, style="rounded,filled", '
-            'fontname="Arial", fontsize=10, color="#526579", '
-            'fontcolor="#17212B", fillcolor="#E8EEF4"];'
+            'fontname="Arial", fontsize=10, color="#52736B", '
+            'fontcolor="#20302B", fillcolor="#DCEBE5"];'
         ),
         'edge [fontname="Arial", fontsize=9, arrowsize=0.8];',
     ]
@@ -341,7 +341,7 @@ def build_call_graph(architecture, filter_query=""):
         if node_id in matching_ids:
             graph.append(
                 f"{json.dumps(node_id)} [label={json.dumps(label)}, "
-                'fillcolor="#C8754D", penwidth=2.5];'
+                'fillcolor="#55AFA3", penwidth=2.5];'
             )
         else:
             graph.append(f"{json.dumps(node_id)} [label={json.dumps(label)}];")
@@ -355,7 +355,7 @@ def build_call_graph(architecture, filter_query=""):
         if target and target in nodes:
             graph.append(
                 f"{json.dumps(source)} -> {json.dumps(target)} "
-                f'[label="calls · line {line}", color="#C66A3D", '
+                f'[label="calls · line {line}", color="#4F9D91", '
                 "penwidth=1.5];"
             )
 
