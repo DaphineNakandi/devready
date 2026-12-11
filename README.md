@@ -48,7 +48,20 @@ Upload a ZIP archive of the repository you want to inspect. Build the code searc
 
 ## Screenshots
 
-Screenshots of the project overview, Ask DevReady and Codebase Explorer will be added here.
+### Project overview
+![DevReady project overview](docs/screenshots/project-overview.png)
+
+### Ask DevReady
+![Ask DevReady](docs/screenshots/ask-devready.png)
+
+### Codebase Explorer
+![Codebase Explorer](docs/screenshots/codebase-explorer.png)
+
+### Build My Pitch
+![Build My Pitch](docs/screenshots/build-mypitch.png)
+
+### Defend My Project
+![Defend My Project](docs/screenshots/defend-myproject.png)
 
 ## Notes and limitations
 
