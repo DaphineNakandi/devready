@@ -57,6 +57,10 @@ Upload a ZIP archive of the repository you want to inspect. Build the code searc
 ### Codebase Explorer
 ![Codebase Explorer](docs/screenshots/codebase-explorer.png)
 
+![Dependency graph](docs/screenshots/dependency-graph.png)
+
+![File relationship graph](docs/screenshots/file-relationships.png)
+
 ### Build My Pitch
 ![Build My Pitch](docs/screenshots/build-mypitch.png)
 
