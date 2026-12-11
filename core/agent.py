@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from pathlib import Path
 
 from langchain_core.messages import SystemMessage
@@ -51,6 +52,39 @@ ALLOWED_FILE_SUFFIXES = {
 MAX_FILE_BYTES = 30_000
 MAX_FILES = 250
 MAX_RESULTS = 8
+
+
+EVIDENCE_WARNING = (
+    "Evidence warning: This response does not contain verifiable file and "
+    "line references. Treat repository-specific claims as unverified until "
+    "you inspect the source."
+)
+
+FILE_LINE_REFERENCE = re.compile(
+    r"(?<![\w])(?:[\w.-]+[/\\])*[\w.-]+"
+    r"\.(?:py|js|jsx|ts|tsx|mjs|cjs|json|toml|ya?ml|md|html|css|sql)"
+    r"\s*(?::\s*(?:line\s*)?|,\s*lines?\s+|\(lines?\s+)\d+",
+    re.IGNORECASE,
+)
+
+REPOSITORY_QUESTION_TERMS = re.compile(
+    r"\b(codebase|repository|repo|project|code|file|function|class|"
+    r"method|module|implementation|architecture|workflow|dependency|"
+    r"import|endpoint|database|authentication|upload|agent|chromadb|"
+    r"langgraph)\b",
+    re.IGNORECASE,
+)
+
+
+def _append_evidence_warning(response, question, tools_enabled=True):
+    """Warn when a repository-specific answer lacks a file-and-line citation."""
+    if not tools_enabled or not REPOSITORY_QUESTION_TERMS.search(question):
+        return response
+
+    if FILE_LINE_REFERENCE.search(response):
+        return response
+
+    return f"{response.rstrip()}\n\n{EVIDENCE_WARNING}"
 
 
 def is_safe_project_file(project_root, relative_path):
@@ -495,5 +529,10 @@ def ask_devready(
         return "I could not produce a response."
 
     response = messages[-1].content
+    response = response if isinstance(response, str) else str(response)
 
-    return response if isinstance(response, str) else str(response)
+    return _append_evidence_warning(
+        response,
+        question,
+        tools_enabled=tools_enabled,
+    )

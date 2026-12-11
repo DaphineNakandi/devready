@@ -51,3 +51,73 @@ def test_invalid_roles_are_rejected(tmp_path, monkeypatch):
         assert "valid message role" in str(error)
     else:
         raise AssertionError("Invalid message role should be rejected.")
+
+
+def test_conversations_are_isolated_within_one_project(tmp_path, monkeypatch):
+    monkeypatch.setattr(memory_store, "DATABASE_PATH", tmp_path / "memory.sqlite3")
+
+    first = memory_store.create_conversation("project-a")
+    second = memory_store.create_conversation("project-a")
+
+    memory_store.save_message("project-a", "user", "Question one", first)
+    memory_store.save_message("project-a", "assistant", "Answer one", first)
+    memory_store.save_message("project-a", "user", "Question two", second)
+
+    assert memory_store.load_recent_messages("project-a", conversation_id=first) == [
+        {"role": "user", "content": "Question one"},
+        {"role": "assistant", "content": "Answer one"},
+    ]
+    assert memory_store.load_recent_messages("project-a", conversation_id=second) == [
+        {"role": "user", "content": "Question two"}
+    ]
+    assert len(memory_store.list_conversations("project-a")) == 2
+
+
+def test_deleting_one_conversation_preserves_other_conversations(tmp_path, monkeypatch):
+    monkeypatch.setattr(memory_store, "DATABASE_PATH", tmp_path / "memory.sqlite3")
+
+    first = memory_store.create_conversation("project-a")
+    second = memory_store.create_conversation("project-a")
+    memory_store.save_message("project-a", "user", "Keep this", second)
+    memory_store.save_message("project-a", "user", "Delete this", first)
+
+    assert memory_store.delete_conversation("project-a", first) == 1
+    assert memory_store.load_recent_messages("project-a", conversation_id=second) == [
+        {"role": "user", "content": "Keep this"}
+    ]
+    assert len(memory_store.list_conversations("project-a")) == 1
+
+
+def test_legacy_project_messages_are_migrated_into_one_conversation(
+    tmp_path, monkeypatch
+):
+    import sqlite3
+
+    database = tmp_path / "memory.sqlite3"
+    monkeypatch.setattr(memory_store, "DATABASE_PATH", database)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """
+            CREATE TABLE messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO messages (project_id, role, content, created_at)
+            VALUES ('project-old', 'user', 'Earlier question', '2026-01-01')
+            """
+        )
+
+    conversations = memory_store.list_conversations("project-old")
+    assert len(conversations) == 1
+    assert conversations[0]["title"] == "Earlier conversation"
+    assert memory_store.load_recent_messages("project-old") == [
+        {"role": "user", "content": "Earlier question"}
+    ]

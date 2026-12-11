@@ -1,136 +1,77 @@
 # DevReady
 
-**Understand your code. Own your decisions. Defend your work.**
+**Know your code. Defend your decisions.**
 
-DevReady is a repository-aware technical mentor that helps people understand software they have built or are responsible for, explain how it works, and confidently defend their decisions.
+DevReady is an AI-powered codebase review and technical interview workspace. Upload a project to explore its structure, ask questions grounded in source code, prepare an evidence-based explanation, and practise defending engineering decisions.
 
-## The problem
+## What it does
 
-Building software and understanding it deeply are not always the same thing. A student may need to defend a final-year project. A developer may inherit an unfamiliar codebase. A beginner may have assembled an application but struggle to explain how its parts fit together. A team may have a working product but find it difficult to communicate what is genuinely implemented.
+- **Explore:** inspect project structure, dependencies, entry points and code relationships.
+- **Ask:** investigate implementation details with a LangGraph agent and configurable repository tools.
+- **Prepare:** build a project explanation using repository evidence and clearly identified unknowns.
+- **Practise:** answer technical review questions and receive feedback against available source evidence.
 
-The gap is between **having software that works** and **understanding it well enough to explain and stand behind it**.
+## Built with
 
-DevReady helps close that gap. Hackathons and project reviews are useful settings for the product, but they are not its only audience or purpose.
+Python · Streamlit · LangGraph · LangChain · ChromaDB · Sentence Transformers · SQLite · Tree-sitter
 
-## How DevReady helps
+## Run locally
 
-DevReady connects three experiences:
+Clone the repository and enter the project folder:
 
-1. **Understand your project** — upload a repository, explore its structure and technologies, inspect how files and code symbols relate, and ask questions grounded in source evidence.
-2. **Prepare to explain it** — turn implementation evidence and your own context into a clear presentation, while identifying claims that still need verification.
-3. **Practise defending it** — respond to challenging questions and receive feedback comparing your answer with available repository evidence.
+```bash
+git clone https://github.com/DaphineNakandi/devready.git
+cd devready
+```
 
-The intended users include students, beginner and early-career developers, project teams, and people taking responsibility for an unfamiliar codebase.
+Create and activate a virtual environment, then install dependencies:
 
-## Current capabilities
+```bash
+python -m venv .venv
+pip install -r requirements.txt
+```
 
-- ZIP upload with size, path traversal, symlink and file-count protections.
-- Repository structure and dependency inspection.
-- Python AST analysis and JavaScript/JSX Tree-sitter analysis.
-- Extracted module, function, class and method chunks.
-- Static import and call relationship graphs.
-- Project evidence profile with confirmed observations and explicit unknowns.
-- LangGraph repository agent with nine configurable investigation tools.
-- ChromaDB semantic retrieval combined with keyword ranking.
-- SQLite conversation history isolated by uploaded archive fingerprint.
-- Evidence-grounded presentation generation.
-- Reviewer-question practice and evidence-based answer feedback.
+Create a `.env` file in the project root:
 
-## Architecture
+```env
+OPENAI_API_KEY=your_api_key
+OPENAI_MODEL=gpt-5.2
+```
 
-- Frontend: Streamlit
-- Agent orchestration: LangGraph
-- LLM integration: LangChain OpenAI chat model
-- Static analysis: Python AST and Tree-sitter JavaScript
-- Code retrieval: ChromaDB and Sentence Transformers (all-MiniLM-L6-v2)
-- Conversation persistence: SQLite
-- Tests and quality: pytest, Ruff and Python compile checks
+Start the app:
 
-Static analysis extracts observable source facts. Retrieval finds relevant source sections. The language model uses those facts to explain, draft and evaluate. A static call edge is not proof that a call succeeds at runtime.
+```bash
+streamlit run app.py
+```
 
-## Requirements
+Upload a ZIP archive of the repository you want to inspect. Build the code search index in Codebase Explorer before using semantic code search.
 
-- Python 3.12 recommended
-- An OpenAI API key for agent, pitch and reviewer-practice workflows
-- Internet access on first use to download the sentence-transformer embedding model
+## Screenshots
 
-## Setup
-
-1. Clone the repository and enter its directory.
-2. Create and activate a virtual environment.
-3. Install dependencies:
-
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. Create a `.env` file:
-
-   ```env
-   OPENAI_API_KEY=your_api_key
-   OPENAI_MODEL=gpt-5.2
-   ```
-
-   Keep `.env` private. It is excluded from Git.
-
-5. Start the application:
-
-   ```bash
-   streamlit run app.py
-   ```
-
-6. Upload a ZIP of the project you want to understand and explore the workspace.
-
-## Using DevReady
-
-### Understand your project
-
-Upload a repository ZIP and select **Analyze project**. Review the overview, detected languages, entry points, dependency relationships, architecture and extracted code.
+### Project overview
+![DevReady project overview](docs/screenshots/project-overview.png)
 
 ### Ask DevReady
+![Ask DevReady](docs/screenshots/ask-devready.png)
 
-Ask focused questions such as:
-- Where is authentication handled?
-- Trace how an order is created.
-- Which functions call the payment validator?
-- What evidence supports the claim that this feature is implemented?
+### Codebase Explorer
+![Codebase Explorer](docs/screenshots/codebase-explorer.png)
 
-Build the searchable code index in Codebase explorer to enable semantic code search.
+![Dependency graph](docs/screenshots/dependency-graph.png)
 
-### Prepare to explain your project
+![File relationship graph](docs/screenshots/file-relationships.png)
 
-Open **Build my pitch**. Describe the problem, intended audience and any measured impact evidence. DevReady combines that context with repository evidence to draft a presentation and flag claims that need verification. Adapt the result to the setting: a project defence, demo, review, interview or hackathon presentation.
+### Build My Pitch
+![Build My Pitch](docs/screenshots/build-mypitch.png)
 
-### Practise defending your decisions
+### Defend My Project
+![Defend My Project](docs/screenshots/defend-myproject.png)
 
-Open **Defend my project**, generate a reviewer question, write your answer and request an evidence-based evaluation. Use the feedback to identify what you should inspect or learn next.
+## Notes and limitations
 
-### Configure tools
+DevReady analyses source code; it does not execute uploaded projects or prove runtime behaviour. JavaScript and JSX receive structural analysis; other detected languages may have limited analysis. AI-generated explanations and feedback should be checked against the source. When using AI features, relevant source content and prompts are sent to the configured model provider. Only upload code you are authorised to share.
 
-Use Agent tool permissions in Ask DevReady to enable or disable repository investigation tools. With all tools disabled, the model can still respond using conversation context, but it cannot inspect the uploaded repository during that turn.
-
-## Memory and project isolation
-
-Conversation turns are stored locally in `devready_memory.sqlite3`. The project identifier is derived from the uploaded ZIP bytes, so re-uploading the same archive restores its conversation history. A changed ZIP produces a different project identifier. The Ask workspace offers a control to clear that project's stored conversation history.
-
-The ChromaDB index is also separated by project identifier. Local databases are excluded from Git.
-
-## Security and limitations
-
-- ZIP extraction rejects unsafe paths, skips symlinks and excludes common secret files and generated directories.
-- Agent file reads are constrained to the extracted project root, use an allowlist of file extensions, and have a per-file size limit.
-- The agent is instructed not to reveal secrets or claim static analysis proves runtime behaviour.
-- Uploaded source code is sent to the configured language-model provider when AI workflows require it. Do not upload repositories you are not authorised to share with that provider.
-- SQLite memory is stored locally and is not encrypted by this application. Protect the machine and local project directory.
-- The project identifier is based on the exact ZIP bytes; repacking the same source into a different ZIP may create a separate memory namespace.
-- Static analysis cannot prove that an application runs, that a feature works end-to-end, that deployment is healthy, or that users adopted the product.
-- JavaScript and JSX are analysed; TypeScript and TSX may be detected but do not yet have full dedicated symbol/call analysis.
-- Import aliases, dynamic dispatch, runtime-generated calls and complex framework wiring may not be resolved.
-- Generated presentations and feedback are AI-assisted coaching material. Review them against your implementation and actual evidence before relying on them.
-
-## Tests and quality checks
-
-Activate the virtual environment, then run:
+## Checks
 
 ```bash
 ruff check .
@@ -138,9 +79,3 @@ ruff format --check .
 python -m compileall -q .
 python -m pytest -v
 ```
-
-## Design principle
-
-**Evidence first. Explanation second. Claims last.**
-
-DevReady should help people understand and stand behind the software they build or maintain—not manufacture a more impressive story than the evidence supports.
