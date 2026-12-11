@@ -86,6 +86,7 @@ def _append_evidence_warning(response, question, tools_enabled=True):
 
     return f"{response.rstrip()}\n\n{EVIDENCE_WARNING}"
 
+
 def is_safe_project_file(project_root, relative_path):
     """Resolve a project-relative path without allowing directory escape."""
     try:

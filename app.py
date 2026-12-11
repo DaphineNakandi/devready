@@ -39,8 +39,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
     menu_items={
         "About": (
-            "DevReady — an AI technical interview and "
-            "codebase due diligence workspace."
+            "DevReady — an AI technical interview and codebase due diligence workspace."
         )
     },
 )
@@ -372,6 +371,7 @@ def build_call_graph(architecture, filter_query=""):
     graph.append("}")
     return "\n".join(graph)
 
+
 def analyze_uploaded_project(uploaded_file):
     """Run repository analysis and prepare the project-specific agent."""
 
@@ -662,7 +662,9 @@ def render_chat():
                 "and ask questions grounded in your repository."
             )
         with settings:
-            with st.popover("⚙", help="Project memory settings", use_container_width=True):
+            with st.popover(
+                "⚙", help="Project memory settings", use_container_width=True
+            ):
                 st.markdown("**Project memory**")
                 st.caption(
                     "This removes every saved conversation for this uploaded project. "
@@ -683,9 +685,7 @@ def render_chat():
                     st.session_state.devready_chat_history = []
                     st.rerun()
 
-        history = load_recent_messages(
-            project_id, limit=40, conversation_id=active_id
-        )
+        history = load_recent_messages(project_id, limit=40, conversation_id=active_id)
         st.session_state.devready_chat_history = history
 
         with st.container(height=510, border=True):
@@ -752,7 +752,9 @@ def render_technical_details():
         )
     with build_col:
         if st.button(
-            "Build search index" if "index_count" not in st.session_state else "Refresh index",
+            "Build search index"
+            if "index_count" not in st.session_state
+            else "Refresh index",
             use_container_width=True,
         ):
             try:
@@ -767,7 +769,9 @@ def render_technical_details():
 
     if query.strip():
         if "index_count" not in st.session_state:
-            st.info("Build the search index once to enable semantic and keyword search.")
+            st.info(
+                "Build the search index once to enable semantic and keyword search."
+            )
         elif st.button("Search code", type="primary"):
             try:
                 with st.spinner("Searching source evidence…"):
@@ -805,9 +809,18 @@ def render_technical_details():
                     )
 
     ignored = {
-        ".git", ".venv", "venv", "venv312", "__pycache__",
-        ".pytest_cache", ".ruff_cache", "node_modules",
-        "devready_chroma", "chroma_db", "dist", "build",
+        ".git",
+        ".venv",
+        "venv",
+        "venv312",
+        "__pycache__",
+        ".pytest_cache",
+        ".ruff_cache",
+        "node_modules",
+        "devready_chroma",
+        "chroma_db",
+        "dist",
+        "build",
     }
     file_paths = []
     for path in project_root.rglob("*"):
@@ -819,7 +832,10 @@ def render_technical_details():
         if path.name.lower().startswith(".env"):
             continue
         if path.name.lower() in {
-            "credentials.json", "secrets.json", "id_rsa", "id_ed25519"
+            "credentials.json",
+            "secrets.json",
+            "id_rsa",
+            "id_ed25519",
         } or path.suffix.lower() in {".pem", ".key"}:
             continue
         if path.suffix.lower() in {".pyc", ".pyo", ".sqlite", ".sqlite3", ".bin"}:
@@ -870,11 +886,20 @@ def render_technical_details():
             source = "This file could not be read safely."
 
         suffix_languages = {
-            ".py": "python", ".js": "javascript", ".jsx": "javascript",
-            ".ts": "typescript", ".tsx": "typescript", ".json": "json",
-            ".html": "html", ".css": "css", ".sql": "sql",
-            ".toml": "toml", ".yaml": "yaml", ".yml": "yaml",
-            ".md": "markdown", ".sh": "bash",
+            ".py": "python",
+            ".js": "javascript",
+            ".jsx": "javascript",
+            ".ts": "typescript",
+            ".tsx": "typescript",
+            ".json": "json",
+            ".html": "html",
+            ".css": "css",
+            ".sql": "sql",
+            ".toml": "toml",
+            ".yaml": "yaml",
+            ".yml": "yaml",
+            ".md": "markdown",
+            ".sh": "bash",
         }
         st.code(
             source,
@@ -883,7 +908,8 @@ def render_technical_details():
         )
 
         symbols = [
-            chunk for chunk in st.session_state.code_chunks
+            chunk
+            for chunk in st.session_state.code_chunks
             if chunk.get("file_path", "").replace("\\", "/") == selected_file
         ]
         st.markdown("**Detected symbols**")
@@ -902,28 +928,31 @@ def render_technical_details():
                         language=symbol.get("language", "text"),
                     )
         else:
-            st.caption("No supported function, class or module chunks were extracted for this file.")
+            st.caption(
+                "No supported function, class or module chunks were extracted for this file."
+            )
 
     with st.expander("Repository diagnostics and evidence"):
         st.metric("Files", analysis["total_files"])
         st.metric("Directories", analysis["total_directories"])
 
-        tabs = st.tabs([
-            "Languages",
-            "Dependencies",
-            "Architecture",
-            "Evidence profile",
-            "Python analysis",
-            "JavaScript analysis",
-        ])
+        tabs = st.tabs(
+            [
+                "Languages",
+                "Dependencies",
+                "Architecture",
+                "Evidence profile",
+                "Python analysis",
+                "JavaScript analysis",
+            ]
+        )
 
         with tabs[0]:
             for item in st.session_state.languages:
-                st.markdown(
-                    f"**{item['language']} · {item['file_count']} files**"
-                )
+                st.markdown(f"**{item['language']} · {item['file_count']} files**")
                 st.caption(
-                    "Analyzer available" if item["analyzer_available"]
+                    "Analyzer available"
+                    if item["analyzer_available"]
                     else "Detected only; dedicated analyzer unavailable"
                 )
                 with st.expander(f"Files ({item['file_count']})"):
@@ -957,8 +986,12 @@ def render_technical_details():
                 statistics = architecture["statistics"]
                 metric_cols = st.columns(3)
                 metric_cols[0].metric("Graph nodes", statistics["total_nodes"])
-                metric_cols[1].metric("Resolved imports", statistics["resolved_imports"])
-                metric_cols[2].metric("Unresolved imports", statistics["unresolved_imports"])
+                metric_cols[1].metric(
+                    "Resolved imports", statistics["resolved_imports"]
+                )
+                metric_cols[2].metric(
+                    "Unresolved imports", statistics["unresolved_imports"]
+                )
                 graph_query = st.text_input(
                     "Find a function, method or file",
                     placeholder="e.g. ask_devready, agent.py, search_code",
@@ -1038,7 +1071,8 @@ def render_technical_details():
             for file_info in javascript_results:
                 with st.expander(file_info["file_path"]):
                     st.caption(
-                        "Syntax errors detected" if file_info["has_syntax_errors"]
+                        "Syntax errors detected"
+                        if file_info["has_syntax_errors"]
                         else "No syntax errors detected by the analyzer"
                     )
                     for label, key in [
@@ -1105,7 +1139,9 @@ def render_pitch_builder():
         with build_col:
             if st.button("Build my pitch", type="primary", use_container_width=True):
                 try:
-                    with st.spinner("Checking repository evidence and preparing your pitch…"):
+                    with st.spinner(
+                        "Checking repository evidence and preparing your pitch…"
+                    ):
                         st.session_state.pitch_result = generate_pitch(
                             project_profile=st.session_state.project_profile,
                             project_id=st.session_state.project_id,
@@ -1174,7 +1210,9 @@ def render_judge_defence():
     )
     action_col, next_col = st.columns([2, 1])
     with action_col:
-        evaluate = st.button("Evaluate my answer", type="primary", use_container_width=True)
+        evaluate = st.button(
+            "Evaluate my answer", type="primary", use_container_width=True
+        )
     with next_col:
         next_question = st.button("Skip question", use_container_width=True)
 
@@ -1360,9 +1398,7 @@ with st.sidebar:
 
 st.title("DevReady")
 st.caption("Know your code. Defend your decisions.")
-st.markdown(
-    "An AI technical interviewer and codebase due diligence workspace."
-)
+st.markdown("An AI technical interviewer and codebase due diligence workspace.")
 
 if "analysis" not in st.session_state:
     with st.container(border=True):

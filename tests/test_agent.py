@@ -46,7 +46,6 @@ def test_agent_can_run_without_repository_tools(tmp_path, monkeypatch):
     assert result["messages"][-1].content == "Test response"
 
 
-
 class FakeAgent:
     def __init__(self, response=None, error=None):
         self.response = response
@@ -56,11 +55,7 @@ class FakeAgent:
         if self.error is not None:
             raise self.error
 
-        return {
-            "messages": [
-                AIMessage(content=self.response)
-            ]
-        }
+        return {"messages": [AIMessage(content=self.response)]}
 
 
 def test_repository_answer_with_file_line_reference_has_no_warning():
