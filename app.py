@@ -531,51 +531,48 @@ def render_overview():
     st.divider()
     left, middle, right = st.columns([1.15, 1, 1])
 
-    with left:
-        with st.container(border=True):
-            st.markdown("**What was discovered**")
-            st.caption("Facts identified from the uploaded repository.")
-            facts = evidence["confirmed_facts"]
-            if facts:
-                for fact in facts[:4]:
-                    st.markdown(f"- {fact}")
-                if len(facts) > 4:
-                    with st.expander(f"See all {len(facts)} findings"):
-                        for fact in facts[4:]:
-                            st.markdown(f"- {fact}")
-            else:
-                st.info("No confirmed project facts were extracted.")
+    with left, st.container(border=True):
+        st.markdown("**What was discovered**")
+        st.caption("Facts identified from the uploaded repository.")
+        facts = evidence["confirmed_facts"]
+        if facts:
+            for fact in facts[:4]:
+                st.markdown(f"- {fact}")
+            if len(facts) > 4:
+                with st.expander(f"See all {len(facts)} findings"):
+                    for fact in facts[4:]:
+                        st.markdown(f"- {fact}")
+        else:
+            st.info("No confirmed project facts were extracted.")
 
-    with middle:
-        with st.container(border=True):
-            st.markdown("**Where to start**")
-            st.caption("Likely application entry points.")
-            entry_points = st.session_state.entry_points
-            if entry_points:
-                for entry in entry_points[:3]:
-                    st.markdown(f"**{entry['file']}**")
-                    st.caption(f"{entry['type']} · {entry['confidence']} confidence")
-                if len(entry_points) > 3:
-                    with st.expander(f"See {len(entry_points) - 3} more"):
-                        for entry in entry_points[3:]:
-                            st.write(f"- {entry['file']} ({entry['type']})")
-            else:
-                st.info("No likely entry points were identified.")
+    with middle, st.container(border=True):
+        st.markdown("**Where to start**")
+        st.caption("Likely application entry points.")
+        entry_points = st.session_state.entry_points
+        if entry_points:
+            for entry in entry_points[:3]:
+                st.markdown(f"**{entry['file']}**")
+                st.caption(f"{entry['type']} · {entry['confidence']} confidence")
+            if len(entry_points) > 3:
+                with st.expander(f"See {len(entry_points) - 3} more"):
+                    for entry in entry_points[3:]:
+                        st.write(f"- {entry['file']} ({entry['type']})")
+        else:
+            st.info("No likely entry points were identified.")
 
-    with right:
-        with st.container(border=True):
-            st.markdown("**What to keep in mind**")
-            st.caption("Things static analysis cannot prove.")
-            unknowns = evidence["unknowns"]
-            if unknowns:
-                for unknown in unknowns[:3]:
-                    st.markdown(f"- {unknown}")
-                if len(unknowns) > 3:
-                    with st.expander(f"See all {len(unknowns)} limitations"):
-                        for unknown in unknowns[3:]:
-                            st.markdown(f"- {unknown}")
-            else:
-                st.success("No additional limitations were recorded.")
+    with right, st.container(border=True):
+        st.markdown("**What to keep in mind**")
+        st.caption("Things static analysis cannot prove.")
+        unknowns = evidence["unknowns"]
+        if unknowns:
+            for unknown in unknowns[:3]:
+                st.markdown(f"- {unknown}")
+            if len(unknowns) > 3:
+                with st.expander(f"See all {len(unknowns)} limitations"):
+                    for unknown in unknowns[3:]:
+                        st.markdown(f"- {unknown}")
+        else:
+            st.success("No additional limitations were recorded.")
 
     st.divider()
     st.markdown("### Recommended next steps")
@@ -661,29 +658,29 @@ def render_chat():
                 "Investigate architecture, trace implementation details, "
                 "and ask questions grounded in your repository."
             )
-        with settings:
-            with st.popover(
-                "⚙", help="Project memory settings", use_container_width=True
+        with (
+            settings,
+            st.popover("⚙", help="Project memory settings", use_container_width=True),
+        ):
+            st.markdown("**Project memory**")
+            st.caption(
+                "This removes every saved conversation for this uploaded project. "
+                "It does not delete the uploaded files."
+            )
+            confirm_memory = st.checkbox(
+                "Clear all project conversations",
+                key=f"confirm_clear_project_memory_{project_id}",
+            )
+            if st.button(
+                "Clear project memory",
+                disabled=not confirm_memory,
+                use_container_width=True,
             ):
-                st.markdown("**Project memory**")
-                st.caption(
-                    "This removes every saved conversation for this uploaded project. "
-                    "It does not delete the uploaded files."
-                )
-                confirm_memory = st.checkbox(
-                    "Clear all project conversations",
-                    key=f"confirm_clear_project_memory_{project_id}",
-                )
-                if st.button(
-                    "Clear project memory",
-                    disabled=not confirm_memory,
-                    use_container_width=True,
-                ):
-                    clear_project_memory(project_id)
-                    next_id = create_conversation(project_id)
-                    st.session_state.active_conversation_id = next_id
-                    st.session_state.devready_chat_history = []
-                    st.rerun()
+                clear_project_memory(project_id)
+                next_id = create_conversation(project_id)
+                st.session_state.active_conversation_id = next_id
+                st.session_state.devready_chat_history = []
+                st.rerun()
 
         history = load_recent_messages(project_id, limit=40, conversation_id=active_id)
         st.session_state.devready_chat_history = history

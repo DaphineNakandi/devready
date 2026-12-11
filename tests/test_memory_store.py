@@ -63,21 +63,17 @@ def test_conversations_are_isolated_within_one_project(tmp_path, monkeypatch):
     memory_store.save_message("project-a", "assistant", "Answer one", first)
     memory_store.save_message("project-a", "user", "Question two", second)
 
-    assert memory_store.load_recent_messages(
-        "project-a", conversation_id=first
-    ) == [
+    assert memory_store.load_recent_messages("project-a", conversation_id=first) == [
         {"role": "user", "content": "Question one"},
         {"role": "assistant", "content": "Answer one"},
     ]
-    assert memory_store.load_recent_messages(
-        "project-a", conversation_id=second
-    ) == [{"role": "user", "content": "Question two"}]
+    assert memory_store.load_recent_messages("project-a", conversation_id=second) == [
+        {"role": "user", "content": "Question two"}
+    ]
     assert len(memory_store.list_conversations("project-a")) == 2
 
 
-def test_deleting_one_conversation_preserves_other_conversations(
-    tmp_path, monkeypatch
-):
+def test_deleting_one_conversation_preserves_other_conversations(tmp_path, monkeypatch):
     monkeypatch.setattr(memory_store, "DATABASE_PATH", tmp_path / "memory.sqlite3")
 
     first = memory_store.create_conversation("project-a")
@@ -86,9 +82,9 @@ def test_deleting_one_conversation_preserves_other_conversations(
     memory_store.save_message("project-a", "user", "Delete this", first)
 
     assert memory_store.delete_conversation("project-a", first) == 1
-    assert memory_store.load_recent_messages(
-        "project-a", conversation_id=second
-    ) == [{"role": "user", "content": "Keep this"}]
+    assert memory_store.load_recent_messages("project-a", conversation_id=second) == [
+        {"role": "user", "content": "Keep this"}
+    ]
     assert len(memory_store.list_conversations("project-a")) == 1
 
 

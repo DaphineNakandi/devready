@@ -41,8 +41,7 @@ def _connect():
             )
 
             columns = {
-                row["name"]
-                for row in connection.execute("PRAGMA table_info(messages)")
+                row["name"] for row in connection.execute("PRAGMA table_info(messages)")
             }
             if "conversation_id" not in columns:
                 connection.execute(
@@ -181,9 +180,7 @@ def save_message(project_id, role, content, conversation_id=None):
 
     now = datetime.now(UTC).isoformat()
     with _connect() as connection:
-        active_id = _get_or_create_conversation(
-            connection, project_id, conversation_id
-        )
+        active_id = _get_or_create_conversation(connection, project_id, conversation_id)
         connection.execute(
             """
             INSERT INTO messages
@@ -224,9 +221,7 @@ def load_recent_messages(project_id, limit=20, conversation_id=None):
     limit = max(1, min(int(limit), 100))
 
     with _connect() as connection:
-        active_id = _get_or_create_conversation(
-            connection, project_id, conversation_id
-        )
+        active_id = _get_or_create_conversation(connection, project_id, conversation_id)
         rows = connection.execute(
             """
             SELECT role, content FROM messages
