@@ -61,17 +61,17 @@ EVIDENCE_WARNING = (
 )
 
 FILE_LINE_REFERENCE = re.compile(
-    r"(?<![\\w])(?:[\\w.-]+[/\\\\])*[\\w.-]+"
-    r"\\.(?:py|js|jsx|ts|tsx|mjs|cjs|json|toml|ya?ml|md|html|css|sql)"
-    r"\\s*(?::\\s*(?:line\\s*)?|,\\s*lines?\\s+|\\(lines?\\s+)\\d+",
+    r"(?<![\w])(?:[\w.-]+[/\\])*[\w.-]+"
+    r"\.(?:py|js|jsx|ts|tsx|mjs|cjs|json|toml|ya?ml|md|html|css|sql)"
+    r"\s*(?::\s*(?:line\s*)?|,\s*lines?\s+|\(lines?\s+)\d+",
     re.IGNORECASE,
 )
 
 REPOSITORY_QUESTION_TERMS = re.compile(
-    r"\\b(codebase|repository|repo|project|code|file|function|class|"
+    r"\b(codebase|repository|repo|project|code|file|function|class|"
     r"method|module|implementation|architecture|workflow|dependency|"
     r"import|endpoint|database|authentication|upload|agent|chromadb|"
-    r"langgraph)\\b",
+    r"langgraph)\b",
     re.IGNORECASE,
 )
 
@@ -84,8 +84,7 @@ def _append_evidence_warning(response, question, tools_enabled=True):
     if FILE_LINE_REFERENCE.search(response):
         return response
 
-    return f"{response.rstrip()}\\n\\n{EVIDENCE_WARNING}"
-
+    return f"{response.rstrip()}\n\n{EVIDENCE_WARNING}"
 
 def is_safe_project_file(project_root, relative_path):
     """Resolve a project-relative path without allowing directory escape."""
