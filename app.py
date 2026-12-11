@@ -370,7 +370,7 @@ def build_call_graph(architecture, filter_query=""):
                     )
 
     graph.append("}")
-    return "\\n".join(graph)
+    return "\n".join(graph)
 
 def analyze_uploaded_project(uploaded_file):
     """Run repository analysis and prepare the project-specific agent."""
